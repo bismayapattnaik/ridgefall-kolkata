@@ -739,6 +739,10 @@ const finalPass=new T.ShaderMaterial({
  c=mix(vec3(dot(c,vec3(.24,.63,.13))),c,.86);
  c=pow(max(c,vec3(.0)),vec3(1.04,1.054,1.084));
  c=c*(1.0+.07*c)/(.96+.15*c);
+ // Keep the WebGL fallback visually aligned with the WebGPU film finish.
+ float vignette=1.0-.105*smoothstep(.22,.86,length(v*vec2(dimensions.x/dimensions.y,1.)));
+ float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;
+ c=max(c*vignette+grain*.012,vec3(0.));
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`
