@@ -104,7 +104,7 @@ function scanned(name,repeat,shade){
   if(m==='Diffuse')t.colorSpace=T.SRGBColorSpace;
   t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.setScalar(repeat);t.anisotropy=4;return t
  }
- return new T.MeshPhongMaterial({map:load('Diffuse'),normalMap:load('nor_gl'),color:shade,normalScale:new T.Vector2(.63,.63),shininess:7,specular:0x171518,side:T.DoubleSide})
+ return new T.MeshStandardMaterial({map:load('Diffuse'),normalMap:load('nor_gl'),color:shade,normalScale:new T.Vector2(.63,.63),roughness:.86,metalness:.015,side:T.DoubleSide})
 }
 const roadmat=scanned('asphalt_02',2,0xaaa8a5),cliffMat=scanned('rock_face_03',1,0xffd5ae),grit=scanned('aerial_rocks_02',1,0xffdcaa);
 if(city){
@@ -364,7 +364,7 @@ const checks=tex(256,256,(ctx,w,h)=>{
  }
 });
 checks.wrapS=checks.wrapT=T.RepeatWrapping;checks.anisotropy=4;
-const plaid=new T.MeshPhongMaterial({map:checks,side:T.DoubleSide,shininess:4});
+const plaid=new T.MeshStandardMaterial({map:checks,side:T.DoubleSide,roughness:.91,metalness:0});
 function kaka(parent){
  const head=surface(makeHead(),parent);
  head.rotation.order='YXZ';head.rotation.y=PI;head.scale.setScalar(.92);head.position.y=.019
@@ -460,7 +460,7 @@ function fabric(color,pattern=false){
    c.fillStyle=a;c.fillRect(0,y,512,17)
   }
  });
- const m=new T.MeshPhongMaterial({map:t,specular:0x252521,shininess:15,side:T.DoubleSide});
+ const m=new T.MeshStandardMaterial({map:t,roughness:.76,metalness:.015,side:T.DoubleSide});
  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
   float wrap=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
   float rim=max(.0,dot(normal,vec3(.46,.88,.05)));
@@ -482,7 +482,7 @@ function tailor(o,material,rows,crinkle=0){
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertex,3));g.setAttribute('uv',new T.Float32BufferAttribute(texcoord,2));g.setIndex(index);g.computeVertexNormals();
  return obj(o,g,material,0,0,0,1,1,1)
 }
-const denim=fabric(0x334156),skin=new T.MeshPhongMaterial({color:0xa46642,specular:0x543524,shininess:16});
+const denim=fabric(0x334156),skin=new T.MeshStandardMaterial({color:0xa46642,roughness:.82,metalness:0});
 function segment(parent,c,r1,r2){
  const o=tailor(parent,c,[[-.54,.01,.01],[-.49,r2,r2],[-.36,r2*.91,r2*.97],[-.12,r2*.89+r1*.19,r2+.012],[.15,r1*1.035,r1*1.08],[.4,r1,r1],[.51,r1*.92,r1*.91],[.56,.01,.01]],c===skin?0:.003);
  return (a,b)=>{o.position.lerpVectors(a,b,.5);o.scale.y=a.distanceTo(b);o.quaternion.setFromUnitVectors(vec(0,1,0),a.clone().sub(b).normalize())}
@@ -529,7 +529,7 @@ function wovenWrap(root){
 }
 function rider(i){
  const root=group(),deck=group(root),coat=city&&!i?fabric(0xeee4d3):fabric(i?0xdc4926:0x258b8b,i?'02':'01'),sleeveMat=city&&!i?coat:fabric(i?0xe24720:0x247e80),trim=i?0xffae3c:0x53ffe1;
- const wheel=new T.MeshPhongMaterial({color:i?0xef5533:city?0xbade39:0xf58a1a,specular:0xac6336,shininess:29});
+ const wheel=new T.MeshStandardMaterial({color:i?0xef5533:city?0xbade39:0xf58a1a,roughness:.34,metalness:.48});
  cube(deck,0xb47543,0,.116,0,.258,.037,1.05);cube(deck,0x232324,0,.143,0,.254,.022,1.054);
  for(let k of [-1,1]){
   let end=sphere(deck,ink,0,.139,.509*k,.137,.025,.095);end.rotation.x=-k*.12;
@@ -553,10 +553,10 @@ function rider(i){
  const uncle=city&&!i;
  const wrap=uncle?wovenWrap(root):null;
  if(uncle)kaka(head);else{
- const enamel=new T.MeshPhongMaterial({color:i?0xfaf2d6:0x1c3446,shininess:62,specular:0xfff2da});
+ const enamel=new T.MeshStandardMaterial({color:i?0xfaf2d6:0x1c3446,roughness:.22,metalness:.28});
  // Wrap the rival's face in a full-shell racing helmet and smoked visor.
  sphere(head,enamel,0,.006,-.018,.119,.124,.125);
- const visor=new T.MeshPhongMaterial({color:0x132838,shininess:82,specular:0xc3defa,emissive:0x07141d});
+ const visor=new T.MeshStandardMaterial({color:0x132838,roughness:.13,metalness:.52,emissive:0x07141d});
  sphere(head,visor,0,.025,-.085,.128,.06,.097);
  sphere(head,ink,0,-.068,-.106,.107,.048,.074);
  for(let j=-2;j<=2;j++)sphere(head,0x060b10,.023*j,-.066,-.178+.002*j*j,.006,.016,.005);
