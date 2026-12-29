@@ -276,7 +276,7 @@ function put(g,c,p,w,h,d,rx=0,ry=0,rz=0){
 }
 const scenery=[];function bake(parent=scene){
  for(let {g,m,list} of batches.values()){
-  if(list.length<100){let im=new T.InstancedMesh(g,m,list.length);list.forEach((a,i)=>im.setMatrixAt(i,a));parent.add(im);continue}
+  if(list.length<48){let im=new T.InstancedMesh(g,m,list.length);list.forEach((a,i)=>im.setMatrixAt(i,a));parent.add(im);continue}
   const groups=new Map();
   for(let matrix of list){let n=floor(-matrix.elements[14]/88);if(!groups.has(n))groups.set(n,[]);groups.get(n).push(matrix)}
   for(let [chunk,items] of groups){let im=new T.InstancedMesh(g,m,items.length);items.forEach((a,i)=>im.setMatrixAt(i,a));im.userData.station=chunk*88+44;scenery.push(im);parent.add(im)}
@@ -291,11 +291,11 @@ function bar(a,b,w,c,g=pipe){
 const timber=0x68443b,metal=0xb2aba3,greens=[0x21473e,0x375936,0x617538,0x7a8237];
 const plane=new T.PlaneGeometry();
 if(!city){
-for(let j=0;j<41;j++){
+for(let j=0;j<(graphicsProfile.key==='low'?22:41);j++){
  const s=j*54,u=145+sin(s)*62;
  put(rock,cliffMat,vec(u,-212,-s),46,60+sin(s*.02)*32,59,0,.8)
 }
-for(let j=0;j<60;j++){
+for(let j=0;j<(graphicsProfile.key==='low'?32:60);j++){
  const s=j*39;
  put(rock,grit,vec(-114,-18+y(s),-s),61,42+cos(s*.05)*14,69,.2,.7)
 }
@@ -307,7 +307,7 @@ for(let s of [181,722,1396]){
  put(pipe,bright(0xffdd83),base.clone().add(vec(0,18,0)),1.3,1.8,1.3);
  put(leaf,0xb32719,base.clone().add(vec(0,19.86,0)),2.15,2,2.15)
 }
-for(let j=0;j<29;j++){
+for(let j=0;j<(graphicsProfile.key==='low'?16:29);j++){
  let a=110+sin(j*32)*27,b=-72*j;
  put(rock,0x414152,vec(a,-206,b),18,24,26);
  put(rock,0x716049,vec(a+12,-201,b+12),7,33,11)
@@ -414,7 +414,7 @@ if(!city)wires();
 // the larger trees without touching the collision or hazard systems.
 if(zone===1||zone===3){
  const shrubMat=[0x334b32,0x4e6038,0x697342,0x8a8050].map(c=>new T.MeshLambertMaterial({color:c,roughness:1}));
- const shrubStep=zone===3?2.35:3.25;
+ const shrubStep=zone===3?(graphicsProfile.key==='low'?4.6:2.35):(graphicsProfile.key==='low'?5:3.25);
  for(let s=-24;s<distance+120;s+=shrubStep){
   for(const side of [-1,1]){
    const count=zone===3?4:3;
@@ -437,7 +437,7 @@ const chevrons=[-1,1].map(k=>new T.MeshBasicMaterial({map:tex(128,128,c=>{
  c.fillStyle='#ffb41a';c.fillRect(0,0,128,128);c.translate(64,64);c.scale(k,1);c.beginPath();c.moveTo(-48,-57);c.lineTo(-7,-57);c.lineTo(50,0);c.lineTo(-7,57);c.lineTo(-48,57);c.lineTo(8,0);c.fillStyle='#16151e';c.fill()
 })}));
 if(!city){
-for(let s=-25;s<distance+118;s+=4){
+for(let s=-25;s<distance+118;s+=(graphicsProfile.key==='low'?6.5:4)){
  let a=position(s,5.88,.73),b=position(s+4,5.88,.73);
  bar(a,b,.16,metal,box);bar(a.clone().add(vec(0,-.23,0)),b.clone().add(vec(0,-.23,0)),.105,metal,box);
  put(box,timber,position(s,5.88,.34),.17,1.16,.16);
@@ -453,7 +453,7 @@ for(let s=-25;s<distance+118;s+=4){
  let r=.33+rng()**2*3.54;
  rng();put(rock,cliffMat,position(s,-8.5-r*.42,r*.46),r,r*1.38,r*1.4,rng()*.48,rng());
 }
- if(zone===2||zone===3)for(let s=-25;s<distance+106;s+=4.6)for(let z of [-1,1]){
+ if(zone===2||zone===3)for(let s=-25;s<distance+106;s+=(graphicsProfile.key==='low'?8.2:4.6))for(let z of [-1,1]){
  if(zone===3){pine(s,z*(7.6+rng()*2),23+rng()*13);if(rng()<.84)pine(s,z*(13+rng()*6),28+rng()*14)}
  else put(rock,cliffMat,position(s,z*(11+rng()*2),1),4.4,7+rng()*12,5,rng()*.4,rng())
  }
