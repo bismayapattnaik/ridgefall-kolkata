@@ -168,8 +168,8 @@ jobs:
               });
               await page.goto('http://127.0.0.1:4174/?map=' + map + '&quality=high', { waitUntil: 'domcontentloaded' });
               await page.waitForFunction(() => document.body.classList.contains('interactive'), null, { timeout: 45000 });
-              await page.locator('#graphics').waitFor({ state: 'attached', timeout: 5000 });
-              const renderer = await page.locator('#graphics').evaluate(el => el.textContent || '');
+              await page.waitForFunction(() => document.body.dataset.renderer && document.body.dataset.quality, null, { timeout: 10000 });
+              const renderer = await page.evaluate(() => (document.body.dataset.renderer || '') + ' · ' + (document.body.dataset.quality || ''));
               if (!/^(WEBGPU|WEBGL)\s*·\s*HIGH$/i.test(renderer.trim())) failures.push('map ' + map + ': unrecognised renderer status: ' + renderer);
               renderers.add(renderer.trim());
               if (await page.locator('#startup-error').count()) {
