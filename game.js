@@ -315,7 +315,7 @@ for(let j=0;j<(graphicsProfile.key==='low'?16:29);j++){
 }
 const leafMat=[];
 for(let n=0;n<3;n++){
- let map=tex(512,512,(c,w,h)=>{
+ let map=tex(graphicsProfile.key==='ultra'?1024:graphicsProfile.key==='high'?768:512,graphicsProfile.key==='ultra'?1024:graphicsProfile.key==='high'?768:512,(c,w,h)=>{
   c.translate(256,494);c.scale(.642,.802);c.translate(-256,-494);
   function twig(x,y,a,d,depth){
    let X=x+cos(a)*d,Y=y+sin(a)*d;
@@ -332,7 +332,7 @@ for(let n=0;n<3;n++){
   }
   for(let j=-1;j<=1;j++)twig(256,495,-PI*.5+j*.63,98+rng()*32,4)
  });
- map.anisotropy=2;
+ map.anisotropy=graphicsProfile.anisotropy;
  leafMat.push(new T.MeshLambertMaterial({map,alphaTest:.36,side:T.DoubleSide,color:0xb4ad76,emissive:0x131207}))
 }
 const field=tex(512,256,c=>{
@@ -372,8 +372,8 @@ const pineMaterials=[0x172f28,0x244234,0x34543b,0x49613e].map(color=>new T.MeshS
 function pine(s,u,h){
  const base=position(s,u,-.58),trunk=.105+h*.005;
  put(pipe,bark,base.clone().add(vec(0,h*.49,0)),trunk,h*.98,trunk);
- for(let j=0;j<5;j++){
-  const y=h*(.36+j*.125),radius=h*(.19-j*.022);
+ for(let j=0;j<(graphicsProfile.key==='low'?5:7);j++){
+  const y=h*(.36+j*.105),radius=h*(.19-j*.013);
   put(leaf,pineMaterials[(j+floor(rng()*2))%pineMaterials.length],
    base.clone().add(vec(0,y,0)),radius,h*.27,radius,0,rng()*PI*2,0);
  }
@@ -414,10 +414,10 @@ if(!city)wires();
 // the larger trees without touching the collision or hazard systems.
 if(zone===1||zone===3){
  const shrubMat=[0x334b32,0x4e6038,0x697342,0x8a8050].map(c=>new T.MeshLambertMaterial({color:c,roughness:1}));
- const shrubStep=zone===3?(graphicsProfile.key==='low'?4.6:2.35):(graphicsProfile.key==='low'?5:3.25);
+ const shrubStep=zone===3?(graphicsProfile.key==='low'?4.6:graphicsProfile.key==='medium'?2.35:1.65):(graphicsProfile.key==='low'?5:graphicsProfile.key==='medium'?3.25:2.35);
  for(let s=-24;s<distance+120;s+=shrubStep){
   for(const side of [-1,1]){
-   const count=zone===3?4:3;
+   const count=zone===3?(graphicsProfile.key==='low'?4:6):(graphicsProfile.key==='low'?3:5);
    for(let n=0;n<count;n++){
     const u=side*(7.2+rng()*(zone===3?9.5:7.2));
     const z=.15+rng()*.18,h=(zone===3?1.05:0.72)+rng()*(zone===3?1.15:.72);
@@ -425,7 +425,7 @@ if(zone===1||zone===3){
     put(leaf,shrubMat[floor(rng()*shrubMat.length)],p,h*.56,h,h*.56,rng()*.18,rng()*PI*2,rng()*.18);
     if(rng()<.62)put(leaf,shrubMat[floor(rng()*shrubMat.length)],p.clone().add(vec((rng()-.5)*.8,h*.25,(rng()-.5)*.8)),h*.34,h*.7,h*.34,rng()*.2,rng()*PI*2,rng()*.2);
    }
-   for(let n=0;n<5;n++){
+   for(let n=0;n<(graphicsProfile.key==='low'?5:9);n++){
     const u=side*(6.05+rng()*2.3),p=position(s+rng()*shrubStep,u,.11);
     const h=.28+rng()*.42;
     put(leaf,shrubMat[n%shrubMat.length],p,h*.34,h,h*.34,.1,rng()*PI*2,.1);
