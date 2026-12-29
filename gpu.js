@@ -63,6 +63,22 @@ export async function startGPU(canvas,quality={}){
  const envLevels=10,envTexture=d.createTexture({size:[512,256],format:'rgba8unorm',mipLevelCount:envLevels,usage:Tex.TEXTURE_BINDING|Tex.COPY_DST});
  const envMip=document.createElement('canvas'),envMipPen=envMip.getContext('2d');
  for(let level=0;level<envLevels;level++){const w=Math.max(1,512>>level),h=Math.max(1,256>>level);envMip.width=w;envMip.height=h;envMipPen.drawImage(envCanvas,0,0,w,h);queue.copyExternalImageToTexture({source:envMip},{texture:envTexture,mipLevel:level},[w,h]);}
+ // Replace the placeholder studio gradient with Ridgefall's own loaded sky
+ // panorama. This makes diffuse IBL and rough reflections agree with the
+ // visible course lighting instead of reflecting an unrelated environment.
+ let envSource=null;
+ function syncEnvironment(source){
+  if(!source||source.complete===false||!source.width||source===envSource)return;
+  envPen.clearRect(0,0,512,256);
+  envPen.drawImage(source,0,0,512,256);
+  for(let level=0;level<envLevels;level++){
+   const w=Math.max(1,512>>level),h=Math.max(1,256>>level);
+   envMip.width=w;envMip.height=h;envMipPen.clearRect(0,0,w,h);
+   envMipPen.drawImage(envCanvas,0,0,w,h);
+   queue.copyExternalImageToTexture({source:envMip},{texture:envTexture,mipLevel:level},[w,h]);
+  }
+  envSource=source;
+ }
  const envSampler=d.createSampler({minFilter:'linear',magFilter:'linear',mipmapFilter:'linear',addressModeU:'repeat',addressModeV:'clamp-to-edge',maxAnisotropy:Math.max(1,Math.min(16,quality.anisotropy||4))});
  const environment=group(environmentLayout,envSampler,envTexture.createView());
  function image(t){
@@ -136,6 +152,7 @@ export async function startGPU(canvas,quality={}){
  const depthPass=view=>({view,depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'});
  function render(scene,cam,sun,refs,env){
   if(stop)return;
+  syncEnvironment(refs.sky?.material?.map?.image);
   const w=canvas.width,h=canvas.height;
   if(!color||color.width!==w||color.height!==h){
    color?.destroy();depthTex?.destroy();
