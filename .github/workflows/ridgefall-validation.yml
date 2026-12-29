@@ -57,6 +57,8 @@ jobs:
             args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--disable-dev-shm-usage']
           });
           const failures = [];
+          const fs = await import('node:fs/promises');
+          await fs.mkdir('artifacts', { recursive: true });
           try {
             for (const map of [0, 1, 2, 3]) {
               const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -71,8 +73,21 @@ jobs:
               await solo.click();
               await page.waitForFunction(() => document.querySelector('#title').hidden, null, { timeout: 10000 });
               if (!(await page.locator('#hud').isVisible())) failures.push('map ' + map + ': HUD did not appear after starting Solo vs Bot');
+              await page.screenshot({ path: 'artifacts/course-' + map + '.png' });
               await page.close();
             }
+            const mobile = await browser.newPage({
+              viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true
+            });
+            mobile.on('pageerror', error => failures.push('mobile: ' + error.message));
+            await mobile.goto('http://127.0.0.1:4173/?map=3&graphics=gl&quality=low', { waitUntil: 'domcontentloaded' });
+            await mobile.waitForFunction(() => document.body.classList.contains('interactive'), null, { timeout: 30000 });
+            await mobile.locator('#solo').click();
+            await mobile.waitForFunction(() => document.querySelector('#title').hidden, null, { timeout: 10000 });
+            await mobile.locator('#pad').waitFor({ state: 'visible', timeout: 10000 });
+            await mobile.locator('#pad button[data-bit="2"]').click();
+            await mobile.screenshot({ path: 'artifacts/mobile-neelvan.png' });
+            await mobile.close();
           } finally {
             await browser.close();
           }
@@ -80,5 +95,12 @@ jobs:
             console.error(failures.join('\n'));
             process.exit(1);
           }
-          console.log('All four courses started successfully in WebGL fallback; Solo vs Bot and HUD verified.');
+          console.log('All four courses started successfully in WebGL fallback; desktop Solo vs Bot and mobile touch controls verified.');
           NODE
+      - name: Upload browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ridgefall-browser-smoke
+          path: artifacts/*.png
+          if-no-files-found: ignore
