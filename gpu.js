@@ -428,7 +428,17 @@ fn valueNoise(p:vec2f)->f32{
  let reflected=textureSampleLevel(envMap,envSampler,envUV(R),rough*8.).rgb;
  let ambient=irradiance*(1.-.18*rain)*(1.-.12*snow);
  var col=base*ambient*(1.-metalness)+diffuseColor*.3183099*nl*light*sh;
- col+=specular*nl*light*sh+reflected*Fv*(.10+.22*(1.-rough)) + gloss*.08*fres*vec3f(.68,.8,.96)+emit;
+ // Split-sum GGX environment BRDF (Epic/Filament approximation). The
+ // roughness-prefiltered panorama supplies radiance; this fit supplies the
+ // view-dependent Fresnel/visibility term instead of a hand-tuned reflection.
+ let brdf=rough*vec4f(-1.,-.0275,-.572,.022)+vec4f(1.,.0425,1.04,-.04);
+ let a004=min(brdf.x*brdf.x,exp2(-9.28*nv))*brdf.x+brdf.y;
+ let envAB=vec2f(-1.04,1.04)*a004+brdf.zw;
+ let envSpecular=reflected*(F0*envAB.x+vec3f(envAB.y));
+ let coatFresnel=.04+.96*pow(1.-nv,5.);
+ let coatEnv=textureSampleLevel(envMap,envSampler,envUV(R),1.25).rgb;
+ let wetCoat=coatEnv*coatFresnel*wetRoad*.24;
+ col+=specular*nl*light*sh+envSpecular+wetCoat + gloss*.08*fres*vec3f(.68,.8,.96)+emit;
  if(kind==4){col+=vec3f(.09,.095,.10)*fres;}
  if(F.weather.w==1.){col+=vec3f(1.,.62,.27)*pow(max(0.,dot(-V,L)),12.)*.14*sh;}
  // Height-aware aerial perspective: distant objects fade toward the lit
