@@ -13,7 +13,7 @@ function autoPreset() {
   const memory = Number(navigator.deviceMemory || 0);
   const cores = Number(navigator.hardwareConcurrency || 0);
   if (isMobileDevice() && (memory && memory <= 4 || cores && cores <= 4)) return 'low';
-  if (isMobileDevice()) return 'medium';
+  if (isMobileDevice()) return 'high';
   return 'high';
 }
 
