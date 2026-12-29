@@ -1,0 +1,15 @@
+RIDGEFALL / KOLKATA RUSH
+Rendering library — Three.js r160. Copyright 2010–2023 three.js authors. See THREE-LICENSE.txt for MIT permission and terms.
+Road and cliff scans — Poly Haven. CC0. https://polyhaven.com/license
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/rock_face_03
+https://polyhaven.com/a/aerial_rocks_02
+The course, riders, controls, combat system and race simulation were built for this project with AI assistance.
+Panorama — Kiara 7 Late Afternoon, Poly Haven, CC0.
+https://polyhaven.com/a/kiara_7_late-afternoon
+
+Online room connections — PeerJS 1.5.5. Copyright 2015 Michelle Bu and Eric Zhang. See PEERJS-LICENSE.txt for MIT terms.
+Original WebGL edition based on our Kickcoast engine. The longboarders,
+footpath walkers, portrait, Bengali shop textures and streets were created
+for the project using procedural modelling and AI-assisted artwork. The
+Kolkata course is a fictional race and features fictional people.
