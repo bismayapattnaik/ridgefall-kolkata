@@ -1,6 +1,7 @@
 'use strict';
 import {startGPU} from './gpu.js?v=9';
 import {getGraphicsProfile,getRenderPixelRatio} from './renderer/quality.js?v=2';
+import {addPhotorealWorld} from './renderer/photoreal-world.js?v=1';
 import {Coast,city,zone} from './rules.js?v=4';
 import {crowd} from './walkers.js?v=2';
 import {streets,shops,makeHead} from './town.js?v=2';
@@ -553,7 +554,11 @@ ribbonFinish();
 function ribbonFinish(){
  let o=cube(scene,checkers,0,0,0,11.1,.023,1.4);o.position.copy(position(distance,0,.06));o.rotation.order='YXZ';o.rotation.y=-atan(slope(distance));o.rotation.x=-.105
 }
-bake();const easyHide=group();
+bake();
+// Add a dense, fully 3D forest layer on top of the original course scenery.
+// It is visual-only and leaves all race rules and collision geometry unchanged.
+addPhotorealWorld({T,scene,position,zone,quality:graphicsProfile});
+const easyHide=group();
 for(let reduced of [true,false]){
 for(let h of Coast.hazards){
  if(Coast.enabled(h,0)!==reduced)continue;
