@@ -264,14 +264,24 @@ fn project(m:mat4x4f,p:vec4f)->vec4f{
  return vec4f(c.xy,.5*(c.z+c.w),c.w);
 }
 @vertex fn vs(v:Input)->Vary{
- let item=list[v.id];let m=item.world;let p=m*vec4f(v.pos,1.);
+ let item=list[v.id];let m=item.world;
+ // Alpha-tested foliage receives subtle vertex wind. The same deformation is
+ // mirrored in the shadow pass so leaves do not detach from their shadows.
+ let phase=F.eye.w*1.35+v.pos.x*.17+v.pos.z*.11;
+ let bend=select(0.,1.,item.props.x==6.);
+ let local=v.pos+vec3f(sin(phase)*.042*bend*max(v.pos.y,0.),0.,cos(phase*.83)*.021*bend*max(v.pos.y,0.));
+ let p=m*vec4f(local,1.);
  // Inverse transpose for rotated, nonuniformly scaled limb and prop matrices.
  let a=m[0].xyz;let b=m[1].xyz;let c=m[2].xyz;
  let n=mat3x3f(a/max(dot(a,a),1e-9),b/max(dot(b,b),1e-9),c/max(dot(c,c),1e-9))*v.normal;
  return Vary(project(F.vp,p),p.xyz,n,v.paint,v.id);
 }
 @vertex fn sunVS(v:Input)->Vary{
- let p=list[v.id].world*vec4f(v.pos,1.);
+ let item=list[v.id];
+ let phase=F.eye.w*1.35+v.pos.x*.17+v.pos.z*.11;
+ let bend=select(0.,1.,item.props.x==6.);
+ let local=v.pos+vec3f(sin(phase)*.042*bend*max(v.pos.y,0.),0.,cos(phase*.83)*.021*bend*max(v.pos.y,0.));
+ let p=item.world*vec4f(local,1.);
  return Vary(project(F.light,p),p.xyz,v.normal,v.paint,v.id);
 }
 @fragment fn sunFS(o:Vary){
