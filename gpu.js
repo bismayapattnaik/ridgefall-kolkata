@@ -507,12 +507,19 @@ fn noise(p:vec2f)->f32{
    let sz=mix(vec2f(65.,4.),vec2f(24.),snow);
    c+=vec3f(.83,.92,1.)*max(F.weather.x,snow)*max(0.,1.-length(d*sz))*.77;
  }
- // ACES fitted filmic tonemapping preserves highlight detail in bright snow and sun glints.
- c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3f(0.),vec3f(1.));
- // A restrained lens vignette and time-varying fine grain add photographic
- // texture without obscuring the racing line or HUD.
+ // Low Sun's fitted ACES transform: a wide-gamut input matrix, rational
+ // shoulder/toe curve, and output matrix retain warm highlight colour.
+ let m1=mat3x3f(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);
+ let m2=mat3x3f(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
+ let wide=m1*(c*1.06);
+ let mapped=(wide*(wide+.0245786)-.000090537)/(wide*(.983729*wide+.4329510)+.238081);
+ c=clamp(m2*mapped,vec3f(0.),vec3f(1.));
+ // Match the reference's sRGB transfer curve rather than a generic gamma.
+ // A restrained lens vignette and fine grain preserve texture without
+ // obscuring the racing line or HUD.
  let vignette=1.-.105*smoothstep(.22,.86,length(ray*vec2f(F.screen.x/F.screen.y,1.)));
  let grain=(noise(p.xy+vec2f(F.eye.w*37.,F.eye.w*19.))-.5)*.012;
  c=max(c*vignette+grain,vec3f(0.));
- return vec4f(pow(c,vec3f(.4545)),1.);
+ let srgb=select(1.055*pow(c,vec3f(1./2.4))-.055,c*12.92,c<vec3f(.0031308));
+ return vec4f(srgb,1.);
 }`;
