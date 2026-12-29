@@ -92,6 +92,19 @@ export function streets(place,build){
     rod([x-.31,y+3.59,.1],[x-.31,y+3.59,H],.065,'535047');
     for(let i=0;i<3;i++)box(x-.28,y+3.54,1+i*2.4,.17,.19,.09,iron);
     if(rng()<.68){box(x-.46,y+1.34,5.42,.51,.84,.55,'cdc3a8');box(x-.725,y+1.34,5.42,.02,.68,.41,paint('595349',4))}
+    // Rooftop water tanks, vent stacks and service pipes break up the repeated skyline.
+    if(rng()<.42){
+     const tx=x+4.28,ty=y+(rng()-.5)*4.8,tz=H+.34,steel=paint(pick(['42565b','53666a','465b64']),2);
+     m.ell(tx,ty,tz,.58,.43,.58,steel,12,8);
+     rod([tx,ty,tz-.32],[tx,ty,tz+.39],.035,iron);
+     rod([tx-.43,ty,tz+.16],[tx+.43,ty,tz+.16],.022,trim);
+     for(let q=0;q<3;q++)rod([tx-.36+q*.36,ty-.34,tz-.3],[tx-.36+q*.36,ty+.34,tz-.3],.018,iron);
+    }
+    if(rng()<.36){
+     const vx=x+3.2,vy=y+(rng()-.5)*5;
+     rod([vx,vy,H],[vx,vy,H+.88+rng()*.42],.075,stone);
+     box(vx,vy,H+.92,.22,.22,.09,iron);
+    }
    }
    // Lamp posts and sagging service wires.
    rod([4.17,.5,0],[4.17,.5,7.34],.079,iron);
