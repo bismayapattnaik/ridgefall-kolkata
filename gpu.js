@@ -40,7 +40,7 @@ export async function startGPU(canvas,quality={}){
  const shadowSize=Math.max(512,Math.min(2048,quality.shadowMapSize||2048));
  const shadowView=tex(shadowSize,shadowSize,z.format).createView();
  function alloc(size,use){return d.createBuffer({size:Math.max(4,Math.ceil(size/4)*4),usage:use|U.COPY_DST})}
- const frames=alloc(56*4,U.UNIFORM),items=new Float32Array(28*96000),storage=alloc(items.byteLength,U.STORAGE);
+ const frames=alloc(56*4,U.UNIFORM),items=new Float32Array(32*96000),storage=alloc(items.byteLength,U.STORAGE);
  const globals=group(objects,{buffer:frames},{buffer:storage},sampler);
  const white=d.createTexture({size:[1,1],format:'rgba8unorm',usage:Tex.TEXTURE_BINDING|Tex.COPY_DST});
  queue.writeTexture({texture:white},new Uint8Array([255,255,255,255]),{},[1,1]);
@@ -149,7 +149,7 @@ export async function startGPU(canvas,quality={}){
     const shadowed=o.castShadow&&!special&&(o.userData.station===undefined||Math.abs(o.userData.station+cam.position.z)<75);
     if(!shadowed&&!special&&o.frustumCulled&&!visible.intersectsObject(o))return;
     const count=o.isInstancedMesh?o.count:1;
-    if(n+count>items.length/28)throw Error('Scene instance capacity exceeded');
+    if(n+count>items.length/32)throw Error('Scene instance capacity exceeded');
     const kind=o===refs.sky?1:o===refs.ocean?2:g.attributes.paint?3:m===refs.road?4:m.normalMap?5:m.alphaTest>0?6:0;
     const first=n,mat=o.matrixWorld.elements;
     const detail=m.map?.repeat,em=m.emissive;
@@ -158,21 +158,21 @@ export async function startGPU(canvas,quality={}){
     const gloss=Math.max(0,Math.min(1,(.82-Math.max(.12,Math.min(.92,roughness)))/.78));
     const props=[m.color?.r??1,m.color?.g??1,m.color?.b??1,m.opacity,kind,m.alphaTest||0,detail?.x||1,detail?.y||1,em?.r||0,em?.g||0,em?.b||0,gloss];
     for(let j=0;j<count;j++){
-      const offset=n*28;
+      const offset=n*32;
       if(o.isInstancedMesh){
         const a=o.instanceMatrix.array,i=j*16;
         const dz=a[i+14]-cam.position.z;
         if(dz>70||dz<(m.alphaTest?-138:-280))continue;
         for(let k=0;k<16;k++)items[offset+k]=a[i+k]
       }else items.set(mat,offset);
-      items.set(props,offset+16);n++
+      items.set(props,offset+16);items.set([m.metalness??0,m.isMeshStandardMaterial?m.roughness??.88:1,0,0],offset+28);n++
     }
     if(n===first)return;
     const mesh=geometry(g);
     const cmd={mesh,first,count:n-first,material:binding(m),num:Math.min(g.drawRange.count,g.index?.count??g.attributes.position.count),shadowed};
     (m.transparent?trans:cmds).push(cmd);
   });
-  queue.writeBuffer(storage,0,items,0,n*28);
+  queue.writeBuffer(storage,0,items,0,n*32);
   const encoder=d.createCommandEncoder();
   function draws(pass,commands,lightPass){
    for(const cmd of commands){
@@ -202,7 +202,7 @@ const sceneShader=`struct Frame {
   vp:mat4x4f, light:mat4x4f, eye:vec4f, sun:vec4f,
   mist:vec4f, weather:vec4f, screen:vec4f, beam:vec4f
 }
-struct ObjectData { world:mat4x4f, tint:vec4f, props:vec4f, extra:vec4f }
+struct ObjectData { world:mat4x4f, tint:vec4f, props:vec4f, extra:vec4f, surface:vec4f }
 @group(0) @binding(0) var<uniform> F:Frame;
 @group(0) @binding(1) var<storage,read> list:array<ObjectData>;
 @group(0) @binding(2) var tile:sampler;
@@ -324,7 +324,7 @@ fn noise(p:vec2f)->f32{
  let sh=shade(o.p,n);
  let roughTex=textureSampleGrad(roughnessMap,tile,uv,dx,dy).g;
  let metalTex=textureSampleGrad(metalnessMap,tile,uv,dx,dy).b;
- let metalness=clamp(metalTex,0.,1.);
+ let metalness=clamp(obj.surface.x*metalTex,0.,1.);
  let nl=max(0.,dot(n,L));
  let nv=max(0.001,dot(n,V));
  let H=normalize(V+L);
@@ -332,7 +332,7 @@ fn noise(p:vec2f)->f32{
  let vh=max(0.,dot(V,H));
  let daylight=select(vec3f(1.,.86,.73),vec3f(1.48,.93,.46),F.weather.w==1.);let light=F.sun.w*daylight;
  // GGX/Trowbridge-Reitz microfacet BRDF with Schlick Fresnel and Smith masking.
- let rough=clamp((.82-.78*gloss)*roughTex,.045,.98);
+ let rough=clamp((.82-.78*gloss)*obj.surface.y*roughTex,.045,.98);
  let alpha=rough*rough;
  let alpha2=alpha*alpha;
  let denom=nh*nh*(alpha2-1.)+1.;
