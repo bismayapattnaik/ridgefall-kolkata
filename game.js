@@ -2,8 +2,8 @@
 import {startGPU} from './gpu.js?v=6';
 import {getGraphicsProfile,getRenderPixelRatio} from './renderer/quality.js?v=1';
 import {Coast,city,zone} from './rules.js?v=4';
-import {crowd} from './walkers.js';
-import {streets,shops,makeHead} from './town.js';
+import {crowd} from './walkers.js?v=2';
+import {streets,shops,makeHead} from './town.js?v=2';
 import {panels as marketPanels,alertPaan} from './paan.js';
 marketPanels();
 let portraitView=false;
