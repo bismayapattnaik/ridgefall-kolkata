@@ -15,6 +15,7 @@ export async function startGPU(canvas,quality={}){
  const group=(layout,...resources)=>d.createBindGroup({layout,entries:resources.map((resource,binding)=>({binding,resource}))});
  const objects=layout([uniform,{visibility:S.VERTEX|S.FRAGMENT,buffer:{type:'read-only-storage'}},sample]);
  const material=layout([img,img,img,img]);
+ const environmentLayout=layout([sample,img]);
  const details=layout([depth,{sampler:{type:'comparison'}},img,img,img,img]);
  const tone=layout([uniform,sample,img,depth]);
  const module=d.createShaderModule({code:sceneShader}),post=d.createShaderModule({code:gradeShader});
@@ -29,7 +30,7 @@ export async function startGPU(canvas,quality={}){
  const z={format:'depth24plus',depthWriteEnabled:true,depthCompare:'less-equal'};
  const blend={color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'},alpha:{srcFactor:'one',dstFactor:'one-minus-src-alpha'}};
  const [solid,shadow,finish]=await Promise.all([
-  pipeline([objects,material,details],{module,entryPoint:'vs',buffers},{module,entryPoint:'fs',targets:[{format:A,blend}]},z),
+  pipeline([objects,material,details,environmentLayout],{module,entryPoint:'vs',buffers},{module,entryPoint:'fs',targets:[{format:A,blend}]},z),
   pipeline([objects,material],{module,entryPoint:'sunVS',buffers},{module,entryPoint:'sunFS',targets:[]},{...z,depthBias:2,depthBiasSlopeScale:1.2}),
   pipeline([tone],{module:post,entryPoint:'tri'},{module:post,entryPoint:'finish',targets:[{format}]})
  ]);
@@ -49,6 +50,20 @@ export async function startGPU(canvas,quality={}){
  queue.writeTexture({texture:blackTexture},new Uint8Array([0,0,0,255]),{},[1,1]);
  const black=blackTexture.createView(),textures=new WeakMap(),materials=new WeakMap(),meshes=new WeakMap();
  const canvas2d=document.createElement('canvas'),pen=canvas2d.getContext('2d');
+ const envCanvas=document.createElement('canvas');envCanvas.width=512;envCanvas.height=256;
+ const envPen=envCanvas.getContext('2d');
+ const skyGradient=envPen.createLinearGradient(0,0,0,256);
+ skyGradient.addColorStop(0,'#243d62');skyGradient.addColorStop(.42,'#9bb6c6');skyGradient.addColorStop(.68,'#d5c4a2');skyGradient.addColorStop(1,'#39434a');
+ envPen.fillStyle=skyGradient;envPen.fillRect(0,0,512,256);
+ const sunGlow=envPen.createRadialGradient(350,76,2,350,76,72);
+ sunGlow.addColorStop(0,'rgba(255,242,207,1)');sunGlow.addColorStop(.12,'rgba(255,221,164,.8)');sunGlow.addColorStop(1,'rgba(255,205,145,0)');
+ envPen.fillStyle=sunGlow;envPen.fillRect(270,0,160,160);
+ envPen.fillStyle='rgba(238,218,184,.22)';envPen.fillRect(0,164,512,7);
+ const envLevels=10,envTexture=d.createTexture({size:[512,256],format:'rgba8unorm',mipLevelCount:envLevels,usage:Tex.TEXTURE_BINDING|Tex.COPY_DST});
+ const envMip=document.createElement('canvas'),envMipPen=envMip.getContext('2d');
+ for(let level=0;level<envLevels;level++){const w=Math.max(1,512>>level),h=Math.max(1,256>>level);envMip.width=w;envMip.height=h;envMipPen.drawImage(envCanvas,0,0,w,h);queue.copyExternalImageToTexture({source:envMip},{texture:envTexture,mipLevel:level},[w,h]);}
+ const envSampler=d.createSampler({minFilter:'linear',magFilter:'linear',mipmapFilter:'linear',addressModeU:'repeat',addressModeV:'clamp-to-edge',maxAnisotropy:Math.max(1,Math.min(16,quality.anisotropy||4))});
+ const environment=group(environmentLayout,envSampler,envTexture.createView());
  function image(t){
   if(!t)return blank;
   const cached=textures.get(t);if(cached)return cached;
@@ -186,7 +201,7 @@ export async function startGPU(canvas,quality={}){
   const sh=encoder.beginRenderPass({colorAttachments:[],depthStencilAttachment:depthPass(shadowView)});
   sh.setPipeline(shadow);sh.setBindGroup(0,globals);draws(sh,cmds,true);sh.end();
   const main=encoder.beginRenderPass({colorAttachments:[colorPass(view)],depthStencilAttachment:depthPass(zView)});
-  main.setPipeline(solid);main.setBindGroup(0,globals);main.setBindGroup(2,extra);
+  main.setPipeline(solid);main.setBindGroup(0,globals);main.setBindGroup(2,extra);main.setBindGroup(3,environment);
   draws(main,cmds,false);draws(main,trans,false);main.end();
   const final=encoder.beginRenderPass({colorAttachments:[colorPass(context.getCurrentTexture().createView())]});
   final.setPipeline(finish);final.setBindGroup(0,output);final.draw(3);final.end();queue.submit([encoder.finish()])
@@ -216,6 +231,8 @@ struct ObjectData { world:mat4x4f, tint:vec4f, props:vec4f, extra:vec4f, surface
 @group(2) @binding(3) var face:texture_2d<f32>;
 @group(2) @binding(4) var people:texture_2d<f32>;
 @group(2) @binding(5) var signs:texture_2d<f32>;
+@group(3) @binding(0) var envSampler:sampler;
+@group(3) @binding(1) var envMap:texture_2d<f32>;
 struct Input {
  @location(0) pos:vec3f,@location(1) normal:vec3f,@location(2) paint:vec4f,
  @builtin(instance_index) id:u32
@@ -258,6 +275,10 @@ fn shade(p:vec3f,n:vec3f)->f32{
   }
  }
  return mix(result/9.,1.,smoothstep(.83,1.,edge));
+}
+fn envUV(v:vec3f)->vec2f{
+ let d=normalize(v);
+ return vec2f(atan2(d.z,d.x)*.15915494+.5,acos(clamp(d.y,-1.,1.))*.31830989);
 }
 fn noise(p:vec2f)->f32{
  let q=fract(vec3f(p.xyx)*.1031);
@@ -347,13 +368,12 @@ fn noise(p:vec2f)->f32{
  if(F.weather.w==2. && kind==5){base*=vec3f(1.46,.84,.56);}
  if(F.weather.w==3. && kind==6){base*=vec3f(.65,1.15,.72);}
  let diffuseColor=base*(1.-metalness)*(vec3f(1.)-Fv);
- // Analytic sky/ground environment fill approximates diffuse IBL without a cube-map dependency.
- let hemi=mix(vec3f(.105,.135,.18),vec3f(.34,.39,.46),clamp(n.y*.5+.5,0.,1.));
- let ambient=hemi*(1.-.18*rain)*(1.-.12*snow);
  let R=reflect(-V,n);
- let env=mix(vec3f(.075,.105,.15),vec3f(.39,.48,.59),clamp(R.y*.5+.5,0.,1.));
+ let irradiance=textureSampleLevel(envMap,envSampler,envUV(n),5.).rgb;
+ let reflected=textureSampleLevel(envMap,envSampler,envUV(R),rough*8.).rgb;
+ let ambient=irradiance*(1.-.18*rain)*(1.-.12*snow);
  var col=base*ambient*(1.-metalness)+diffuseColor*.3183099*nl*light*sh;
- col+=specular*nl*light*sh+env*Fv*(.035+.12*(1.-rough)) + gloss*.08*fres*vec3f(.68,.8,.96)+emit;
+ col+=specular*nl*light*sh+reflected*Fv*(.10+.22*(1.-rough)) + gloss*.08*fres*vec3f(.68,.8,.96)+emit;
  if(kind==4){col+=vec3f(.09,.095,.10)*fres;}
  if(F.weather.w==1.){col+=vec3f(1.,.62,.27)*pow(max(0.,dot(-V,L)),12.)*.14*sh;}
  let mist=1.-exp(-pow(d*F.mist.w,2.));
