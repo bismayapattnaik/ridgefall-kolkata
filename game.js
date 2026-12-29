@@ -1,5 +1,6 @@
 'use strict';
-import {Coast,city,zone} from './rules.js';
+import {startGPU} from './gpu.js?v=4';
+import {Coast,city,zone} from './rules.js?v=4';
 import {crowd} from './walkers.js';
 import {streets,shops,makeHead} from './town.js';
 import {panels as marketPanels,alertPaan} from './paan.js';
@@ -7,13 +8,21 @@ marketPanels();
 let portraitView=false;
 const routes=['Sonagachi','Sona Bay','Kesar Pass','Neelvan'];
 const route=document.getElementById('route');
-route.value=String(zone);route.onchange=()=>location.search='?map='+route.value;
+for(const a of route.querySelectorAll('a')){
+ const url=new URL(location.href);url.hash='';url.searchParams.set('map',a.dataset.map);
+ a.href=url.href;
+ if(Number(a.dataset.map)===zone)a.setAttribute('aria-current','page')
+}
+if(!city)document.querySelector('#guide').textContent='A / D steer   ·   W tuck   ·   S slide   ·   F kick   ·   G guard   ·   V camera';
 document.querySelector('.micro').textContent=city?'Sonagachi  /  Kolkata     •     688 m':routes[zone]+'   /   1.56 km';
-document.getElementById('intro').textContent=city?'Race through Kolkata as Bhairav Kaka. Watch the footpaths and duck the paan spray.':'Race downhill past traffic, barriers and oil. Slipstream behind your rival, then kick to take the lead.';
+document.getElementById('intro').textContent=['Race through Kolkata as Bhairav Kaka. Watch the footpaths and duck the paan spray.','Chase the sunset along the sea cliffs. Catch the slipstream and pass before the lighthouse.','Brake early on the wet hairpins. Thread the gap between the red cliffs and oncoming traffic.','Cut through the snowy hill forest. Watch the next bend for barriers behind the trees.'][zone];
 document.querySelector('#pad [data-bit="64"]').hidden=!city;
 const T=THREE,{sin,cos,min,max,abs,floor,PI,atan,exp}=Math,{x,y,road,turn,slope,length:distance,cap}=Coast,$=s=>document.getElementById(s);
 let seed=34871;function rng(){return (seed=(1664525*seed+1013904223)>>>0)/4294967296}
-const vec=(...v)=>new T.Vector3(...v),scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:true,powerPreference:'high-performance'});
+const gpu=await startGPU($('scene')).catch(error=>{console.warn('WebGPU unavailable:',error.message);return null});
+document.body.dataset.renderer=gpu?'WebGPU':'WebGL';
+$('graphics').textContent=document.body.dataset.renderer;
+const vec=(...v)=>new T.Vector3(...v),scene=new T.Scene(),renderer=gpu||new T.WebGLRenderer({canvas:$('scene'),antialias:true,powerPreference:'high-performance'});
 const red=0xfc492b,mint=0x19ebce,white=0xffefd2,ink=0x191f2e,honey=0xffaf28;
 const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,14,10),pipe=new T.CylinderGeometry(1,1,1,10),leaf=new T.ConeGeometry(1,1,8),rock=new T.DodecahedronGeometry(1);
 const mats=new Map();
@@ -34,7 +43,7 @@ const bounce=new T.DirectionalLight(0xffe7cb,.64);bounce.position.set(-2,3,1);if
 const skyFill=new T.HemisphereLight(city?0xd4e4ff:0xf2f5ff,city?0xa2938c:0xe3cbb2,1.69);
 scene.add(skyFill);
 const sun=new T.DirectionalLight(city?0xffebd3:0xffdfad,4.21);
-const solar=city?vec(.17,.42,-.89).normalize():vec(.45,.294,-.87).normalize();
+const solar=city?vec(.17,.42,-.89).normalize():vec(.19,.33,-.94).normalize();
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:22,bottom:-22,near:2,far:136});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00036;sun.shadow.normalBias=.023; if(city){Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14});sun.shadow.camera.updateProjectionMatrix()}
@@ -352,8 +361,11 @@ const precipitation=new T.BufferGeometry();
 precipitation.setAttribute('position',new T.BufferAttribute(drops,3));
 const shower=new T.Points(precipitation,new T.PointsMaterial({size:.044,color:0xddeeff,opacity:.7,transparent:true,depthWrite:false}));
 shower.frustumCulled=false;scene.add(shower);
+let air={};
 function atmosphere(t,p){
+ t+=[0,0,11,22][zone];
  let rain=cap(Math.min((t%33-7)/4,(22-t%33)/4),0,1),snow=cap(Math.min((t%33-18)/4,(33-t%33)/4),0,1),cover=rain+snow;
+ air={time:t,rain,snow,zone};
  shower.visible=cover>.01;shower.material.size=.034+snow*.054;shower.material.opacity=cover*.83;
  sun.intensity=(city?4.56:3.5)-2.9*cover;sky.material.color.setScalar(1-.58*cover);skyFill.intensity=1.45-.35*rain;
  scene.fog.color.set(city?0xbac4d3:0xf5d5b0).lerp(new T.Color(0x8d9aab),rain).lerp(new T.Color(0xe1e8f3),snow);
@@ -567,7 +579,7 @@ function rider(i){
   const bend=p.duckWeight||0,hand=p.slide*(1-bend),stride=sin(p.s*.34+i*2);
   const bank=cap(turn(p.s+7)*p.v*.82,-.40,.40);
   const lean=cap(p.steer*.23+p.du*.023+bank*.56+.036*stride,-.53,.53);
-  const side=lean<0?-1:1,cruise=city&&playing?(.70+.17*cap((p.v-13)/12,0,1))*(1-.95*cap(abs(lean)*1.9+hand,0,1)):0;
+  const side=lean<0?-1:1,cruise=playing?(.70+.17*cap((p.v-13)/12,0,1))*(1-.95*cap(abs(lean)*1.9+hand,0,1)):0;
   const t=max(p.tuck,cruise)*(1-bend)+1.07*bend;
   const hip=vec(lean*.53+side*hand*.22,.952-.065*bend-.197*t-.363*hand+.012*stride,.06+.025*t);
   root.position.copy(position(p.s,p.u,.021));root.rotation.order='YXZ';root.rotation.set(city?-.015:-.095,-atan(slope(p.s)),0);
@@ -610,7 +622,7 @@ scene.traverse(m=>{
  }
 });
 const grade=new T.Scene(),screenCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const film=new T.WebGLRenderTarget(16,16,{depthBuffer:true,samples:renderer.capabilities.isWebGL2?2:0});
+const film=new T.WebGLRenderTarget(16,16,{depthBuffer:true,samples:renderer.capabilities?.isWebGL2?2:0});
 const uniforms={texel:{value:film.texture},strength:{value:0},light:{value:new T.Vector2()},dimensions:{value:new T.Vector2()}};
 const canBlur=!matchMedia('(prefers-reduced-motion:reduce)').matches;
 const finalPass=new T.ShaderMaterial({
@@ -644,6 +656,11 @@ const finalPass=new T.ShaderMaterial({
 });
 grade.add(new T.Mesh(new T.PlaneGeometry(2,2),finalPass));
 function expose(width,height,i,p,menu){
+ if(gpu){
+   const blur=canBlur&&!menu?cap((p.v-7)*.0046,0,.066):0;
+   gpu.render(scene,cam,sun,{sky,ocean,road:roadmat,atlas:city?[facades,portrait,faces,signs]:[null,null,null,null]},{...air,blur});
+   return
+ }
  const ratio=renderer.getPixelRatio(),w=floor(width*ratio),h=floor(height*ratio);
  if(film.width!==w||film.height!==h)film.setSize(w,h);
  const sunUV=orb.position.clone().project(cam);
@@ -662,7 +679,7 @@ function view(p,i,width,height,menu){
  cam.position.y+=menu?.52:(wide?.51:.69)+p.slide*.23;cam.position.x+=menu?-1.45:-p.du*.079+(wide?.48:0);
  let aim=position(s+9,p.u*.91,.26+p.tuck*.17-p.slide*.27);if(wide&&!menu){aim.x+=.65;aim.y-=.18}
  if(menu){aim.copy(pos);aim.x-=1.28;aim.y+=.032}
- if(city&&!menu&&!portraitView){
+ if(!menu&&!portraitView){
    const side=vec(cos(k),0,sin(k));
    const offset=cap(-p.du*.054-.034,-.48,.48);
    cam.position.copy(pos).addScaledVector(dir,-back).addScaledVector(side,offset);
@@ -670,14 +687,14 @@ function view(p,i,width,height,menu){
    aim.copy(pos).addScaledVector(dir,3.8).addScaledVector(side,.12+cap(turn(s+6)*8,-.23,.23));
    aim.y-=.31+.07*max(p.duckWeight,p.tuck);
  }
- if(city&&(menu||portraitView)){
+ if(city&&menu||portraitView&&!menu){
    cam.position.copy(pos).addScaledVector(dir,menu?2.94:3.2);
    cam.position.y+=menu?.22:.13;cam.position.x+=menu?.95:.34;
    aim.copy(pos);aim.y+=menu?.075:-.04;
    if(menu)aim.x+=.92
  }
- cam.aspect=width/height;cam.fov=menu?48:city?min(61,43+v*.145+(cam.aspect<1?11:0)):min(71,48+v*.33+(cam.aspect<.86?4:0));cam.updateProjectionMatrix();
- if(city&&!menu){const lane=-cam.position.z;cam.position.x=cap(cam.position.x,x(lane)-3.84*road(lane),x(lane)+3.84*road(lane))}cam.lookAt(aim);cam.rotateZ(-.057*p.steer);
+ cam.aspect=width/height;cam.fov=menu?48:city?min(61,43+v*.145+(cam.aspect<1?11:0)):min(66,44+v*.19+(cam.aspect<.86?10:0));cam.updateProjectionMatrix();
+ if(!menu){const lane=-cam.position.z;cam.position.x=cap(cam.position.x,x(lane)-5.22*span*road(lane),x(lane)+5.22*span*road(lane))}cam.lookAt(aim);cam.rotateZ(-.057*p.steer);
  orb.visible=!city;sky.position.copy(cam.position);orb.position.copy(cam.position).add(vec(490,161,-875));
  sun.target.position.copy(pos).addScaledVector(dir,12);
  sun.position.copy(sun.target.position).addScaledVector(solar,72);
@@ -706,11 +723,11 @@ function layout(){
  renderer.setPixelRatio(min(1.25,1570/w,1000/h,devicePixelRatio));renderer.setSize(w,h,false);renderer.setScissorTest(true)
 }
 layout();addEventListener('resize',layout);
-document.body.classList.toggle('market',city);
+document.body.classList.add('market');$('trackName').textContent=routes[zone];$('crouch').hidden=!city;$('score').hidden=!city;
 $('tools').title='Pause (Esc)';
 $('leave').onclick=menu;
 function compactHUD(p,diff){
- const weather=['Sun','Rain','Snow'],phase=floor(max(0,g.t)/11)%3;
+ const weather=['Sun','Rain','Snow'],phase=(floor(max(0,g.t)/11)+[0,0,1,2][zone])%3;
  const update=(id,v)=>{const el=$(id);if(el.textContent!==v)el.textContent=v};
  update('outlook',weather[phase]+'  →  '+weather[(phase+1)%3]);
  update('margin',abs(diff)<.5?'EVEN':(diff>0?'+':'')+Math.round(diff)+' M');
@@ -730,7 +747,7 @@ function panel(i){
 function info(ui,p){
  let other=g.p[1-p.i],diff=p.s-other.s;
  ui.name.textContent=(peer?'YOU · ':'')+label(p.i)+'  /  '+(abs(diff)<.5?'EVEN':diff>0?'+'+Math.round(diff)+' m':Math.round(diff)+' m');
- if(city)compactHUD(p,diff);ui.speed.textContent=Math.round(p.v*(city?2.237:3.6));
+ compactHUD(p,diff);ui.speed.textContent=Math.round(p.v*(city?2.237:3.6));
  ui.kick.textContent=p.kcd?'KICK '+p.kcd.toFixed(1):abs(diff)<2.25&&abs(p.u-other.u)<2.55?'IN REACH  /  KICK':'KICK READY';
  ui.guard.textContent=p.guard?'GUARD UP':p.cool?'GUARD  '+p.cool.toFixed(1):'GUARD READY';
  ui.bar.style.transform='scaleX('+(p.guard?p.guard/1.12:1-p.cool/[4,5.5,6.5][g.level])+')';
@@ -858,7 +875,7 @@ addEventListener('keydown',e=>{
  if(e.target===roomField&&e.code!=='Escape')return;
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='KeyM')soundOn=!soundOn;
- if(e.code==='KeyV'&&city)portraitView=!portraitView;
+ if(e.code==='KeyV')portraitView=!portraitView;
  if(e.code==='Escape'||e.code==='KeyP'){if(playing)pause();else menu();return}
  if(e.code==='KeyH'){hiddenHud=!hiddenHud;hud()}
  if(inactive())return;
@@ -871,7 +888,7 @@ for(let b of document.querySelectorAll('[data-bit]')){
  b.onlostpointercapture=()=>{b.classList.remove('active');touch&=~Number(b.dataset.bit);inputs()}
 }
 let peer=null,channel=null,code='',roomTimer=0,remoteMask=0,remoteEdge=0,remoteWants=false,remoteTime=0,round=0,nextFrame=0,remoteFrame=0,viewState=null;
-const levels=['Easy','Intermediate','Hard'],roomPrefix='ridgefall-street-v6-';
+const levels=['Easy','Intermediate','Hard'],roomPrefix='ridgefall-four-v1-';
 const roomField=$('roomcode');
 function freshCode(){return "KSPN"[zone]+Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')}
 function teardown(){
@@ -889,7 +906,7 @@ function enterRoom(initial=''){
 function joinCode(){
  const v=roomField.value.trim().toUpperCase();
  if(!/^[A-Z2-9]{6}$/.test(v)){$('copy').textContent='Use the six letters or numbers from the host.';roomField.focus();return}
- const target="KSPN".indexOf(v[0]);if(target>=0&&target!==zone){location.href="?map="+target+"#room="+v;return}
+ const target="KSPN".indexOf(v[0]);if(target>=0&&target!==zone){location.href="?v=all4&map="+target+"#room="+v;return}
  openRoom(v)
 }
 roomField.oninput=()=>roomField.value=roomField.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -1032,8 +1049,7 @@ function frame(now){
   view(p,i,innerWidth/count,innerHeight,preview);
   if(!preview&&!hiddenHud)info(panels[i],p)
  }
- if(!inactive())$('tools').textContent=city?max(0,g.t).toFixed(1):(g.t<0?'READY':floor(g.t/60)+':'+String(floor(g.t%60)).padStart(2,'0'))+'   Ⅱ';
+ if(!inactive())$('tools').textContent=max(0,g.t).toFixed(1);
  requestAnimationFrame(frame)
 }
 document.body.classList.add('interactive');menu();requestAnimationFrame(frame);
-

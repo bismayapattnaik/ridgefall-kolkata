@@ -1,10 +1,11 @@
 import {paan,prepare} from './paan.js';
-export const zone=Number(new URLSearchParams(location.search).get('map'))||0;
+const chosen=Number(new URLSearchParams(location.search).get('map'));
+export const zone=[1,2,3].includes(chosen)?chosen:0;
 export const city=zone===0;
 export const Coast=(()=>{
 const {sin,cos,abs,max,min,sign,atan}=Math,cap=(v,a,b)=>min(b,max(a,v));
 const length=city?688:1560,step=1/60;
-const x=s=>city?14*sin(s/49)+6*sin(s/28)+3.7*sin(s/18):31*sin(s/75)+12*sin(s/38+.2)+6*sin(s/23+1.1),y=s=>city?-s*.015:-s*.105+1.6*sin(s/53);
+const x=s=>city?14*sin(s/49)+6*sin(s/28)+3.7*sin(s/18):zone===2?24*sin(s/42)+9*sin(s/23+1.3)+11*sin(s/91):zone===3?18*sin(s/64)+10*sin(s/29+1.6)+4*sin(s/17):31*sin(s/75)+12*sin(s/38+.2)+6*sin(s/23+1.1),y=s=>city?-s*.015:-s*.105+1.6*sin(s/53);
 const slope=s=>(x(s+.2)-x(s-.2))/.4;
 const turn=s=>(atan(slope(s+3))-atan(slope(s-3)))/6;
 const road=s=>Math.sqrt(1+slope(s)**2);
