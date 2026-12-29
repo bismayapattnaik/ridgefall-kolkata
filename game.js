@@ -135,7 +135,8 @@ if(city){
     #include <opaque_fragment>`)
  }
 }
-// MeshStandardMaterial uses roughness/metalness; MeshPhongMaterial specular APIs do not exist here.\nroadmat.roughness=.84;roadmat.metalness=.015;
+// MeshStandardMaterial uses roughness/metalness; MeshPhongMaterial specular APIs do not exist here.
+roadmat.roughness=.84;roadmat.metalness=.015;
 // Layer the headlands between the moving camera and the distant photograph.
 if(!city){
 for(let j=0;j<3;j++){
