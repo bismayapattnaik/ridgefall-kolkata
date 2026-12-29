@@ -310,16 +310,29 @@ fn noise(p:vec2f)->f32{
    trans=.46*max(dot(-L,n),0.);base=mix(base,vec3f(.76,.82,.85),snow*.45);
  }
  let sh=shade(o.p,n);
- let diffuse=max(0.,dot(n,L));
- let ambient=mix(vec3f(.17,.155,.145),vec3f(.47,.55,.68),.5+.5*n.y);
+ let nl=max(0.,dot(n,L));
+ let nv=max(0.001,dot(n,V));
  let H=normalize(V+L);
+ let nh=max(0.,dot(n,H));
+ let vh=max(0.,dot(V,H));
  let daylight=select(vec3f(1.,.86,.73),vec3f(1.48,.93,.46),F.weather.w==1.);let light=F.sun.w*daylight;
- let spec=pow(max(0.,dot(n,H)),mix(16.,84.,gloss));
- let fres=pow(1.-clamp(dot(n,V),0.,1.),4.);
+ // GGX/Trowbridge-Reitz microfacet BRDF with Schlick Fresnel and Smith masking.
+ let rough=clamp(.82-.78*gloss,.12,.92);
+ let alpha=rough*rough;
+ let alpha2=alpha*alpha;
+ let denom=nh*nh*(alpha2-1.)+1.;
+ let distribution=alpha2/max(3.14159265*denom*denom,.0001);
+ let k=pow(rough+1.,2.)*.125;
+ let gv=nv/(nv*(1.-k)+k);
+ let gl=nl/(nl*(1.-k)+k);
+ let Fv=vec3f(.04)+vec3f(.96)*pow(1.-vh,5.);
+ let specular=distribution*gv*gl*Fv/max(4.*nv*max(nl,.001),.001);
+ let fres=pow(1.-clamp(nv,0.,1.),4.);
  if(F.weather.w==2. && kind==5){base*=vec3f(1.46,.84,.56);}
  if(F.weather.w==3. && kind==6){base*=vec3f(.65,1.15,.72);}
- var col=base*(ambient+(diffuse+trans)*light*sh)+emit;
- col+=gloss*(sh*spec*light+.45*fres*vec3f(.68,.8,.96));
+ let diffuseColor=base*(vec3f(1.)-Fv);
+ var col=base*ambient+(diffuseColor*.3183099*nl+trans)*light*sh;
+ col+=specular*nl*light*sh+gloss*.12*fres*vec3f(.68,.8,.96)+emit;
  if(kind==4){col+=vec3f(.09,.095,.10)*fres;}
  if(F.weather.w==1.){col+=vec3f(1.,.62,.27)*pow(max(0.,dot(-V,L)),12.)*.14*sh;}
  let mist=1.-exp(-pow(d*F.mist.w,2.));
