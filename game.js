@@ -1,5 +1,6 @@
 'use strict';
 import {startGPU} from './gpu.js?v=4';
+import {getGraphicsProfile,getRenderPixelRatio} from './renderer/quality.js?v=1';
 import {Coast,city,zone} from './rules.js?v=4';
 import {crowd} from './walkers.js';
 import {streets,shops,makeHead} from './town.js';
@@ -19,9 +20,21 @@ document.getElementById('intro').textContent=['Race through Kolkata as Bhairav K
 document.querySelector('#pad [data-bit="64"]').hidden=!city;
 const T=THREE,{sin,cos,min,max,abs,floor,PI,atan,exp}=Math,{x,y,road,turn,slope,length:distance,cap}=Coast,$=s=>document.getElementById(s);
 let seed=34871;function rng(){return (seed=(1664525*seed+1013904223)>>>0)/4294967296}
-const gpu=await startGPU($('scene')).catch(error=>{console.warn('WebGPU unavailable:',error.message);return null});
+const graphicsProfile=getGraphicsProfile();
+const gpu=await startGPU($('scene'),graphicsProfile).catch(error=>{console.warn('WebGPU unavailable:',error.message);return null});
 document.body.dataset.renderer=gpu?'WebGPU':'WebGL';
-$('graphics').textContent=document.body.dataset.renderer;
+document.body.dataset.quality=graphicsProfile.key;
+$('graphics').textContent=document.body.dataset.renderer+' · '+graphicsProfile.label;
+const qualitySelect=$('quality');
+if(qualitySelect){
+ qualitySelect.value=graphicsProfile.requested;
+ qualitySelect.addEventListener('change',()=>{
+  const url=new URL(location.href);
+  if(qualitySelect.value==='auto')url.searchParams.delete('quality');
+  else url.searchParams.set('quality',qualitySelect.value);
+  location.href=url.href;
+ });
+}
 const vec=(...v)=>new T.Vector3(...v),scene=new T.Scene(),renderer=gpu||new T.WebGLRenderer({canvas:$('scene'),antialias:true,powerPreference:'high-performance'});
 const red=0xfc492b,mint=0x19ebce,white=0xffefd2,ink=0x191f2e,honey=0xffaf28;
 const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,14,10),pipe=new T.CylinderGeometry(1,1,1,10),leaf=new T.ConeGeometry(1,1,8),rock=new T.DodecahedronGeometry(1);
@@ -37,7 +50,7 @@ function obj(parent,g,c,a,b,d,w,h,l){
  let o=new T.Mesh(g,mat(c));parent.add(o);o.position.set(a,b,d);o.scale.set(w,h,l);return o
 }
 const cube=(p,...a)=>obj(p,box,...a),sphere=(p,...a)=>obj(p,ball,...a);
-function tex(w,h,fn){let c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
+function tex(w,h,fn){let c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=graphicsProfile.anisotropy;return t}
 scene.fog=new T.FogExp2(0xe4cba7,.0037);
 const bounce=new T.DirectionalLight(0xffe7cb,.64);bounce.position.set(-2,3,1);if(city){bounce.color.setHex(0xc3d5ef);bounce.intensity=.27}scene.add(bounce);
 const skyFill=new T.HemisphereLight(city?0xd4e4ff:0xf2f5ff,city?0xa2938c:0xe3cbb2,1.69);
@@ -45,9 +58,9 @@ scene.add(skyFill);
 const sun=new T.DirectionalLight(city?0xffebd3:0xffdfad,4.21);
 const solar=city?vec(.17,.42,-.89).normalize():vec(.19,.33,-.94).normalize();
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
+scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(graphicsProfile.shadowMapSize,graphicsProfile.shadowMapSize);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:22,bottom:-22,near:2,far:136});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00036;sun.shadow.normalBias=.023; if(city){Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14});sun.shadow.camera.updateProjectionMatrix()}
-const skytex=new T.TextureLoader().load(typeof scans!=='undefined'?scans['kiara.jpg']:'assets/kiara.jpg');skytex.colorSpace=T.SRGBColorSpace;
+const skytex=new T.TextureLoader().load(typeof scans!=='undefined'?scans['kiara.jpg']:'assets/kiara.jpg');skytex.colorSpace=T.SRGBColorSpace;skytex.anisotropy=graphicsProfile.anisotropy;
 let sky=new T.Mesh(new T.SphereGeometry(2400,80,44),new T.MeshBasicMaterial({map:skytex,side:T.BackSide,fog:false,depthWrite:false}));sky.rotation.y=.26;sky.renderOrder=-10;scene.add(sky);
 if(city){
  // Fade the panorama's distant mountains into haze at lane level.
@@ -298,7 +311,7 @@ for(let s=-25;s<distance+118;s+=4){
  else put(rock,cliffMat,position(s,z*(11+rng()*2),1),4.4,7+rng()*12,5,rng()*.4,rng())
  }
 }
-const photo=file=>{const map=new T.TextureLoader().load('assets/'+file+'.png');map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map};
+const photo=file=>{const map=new T.TextureLoader().load('assets/'+file+'.png');map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=graphicsProfile.anisotropy;return map};
 const faces=photo('walkers'),portrait=photo('bhairav'),facades=photo('market'),signs=new T.CanvasTexture(shops());signs.flipY=false;signs.colorSpace=T.SRGBColorSpace;
 const streetMat=new T.MeshLambertMaterial({side:T.DoubleSide});
 streetMat.onBeforeCompile=sh=>{
@@ -720,7 +733,7 @@ function beep(f,d=.13){
 }
 function layout(){
  const w=innerWidth,h=innerHeight;
- renderer.setPixelRatio(min(1.25,1570/w,1000/h,devicePixelRatio));renderer.setSize(w,h,false);renderer.setScissorTest(true)
+ renderer.setPixelRatio(getRenderPixelRatio(w,h,graphicsProfile));renderer.setSize(w,h,false);renderer.setScissorTest(true)
 }
 layout();addEventListener('resize',layout);
 document.body.classList.add('market');$('trackName').textContent=routes[zone];$('crouch').hidden=!city;$('score').hidden=!city;
