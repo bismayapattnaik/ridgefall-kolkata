@@ -1,5 +1,6 @@
 'use strict';
 import {startGPU} from './gpu.js?v=4';
+import {getGraphicsProfile,getRenderPixelRatio} from './renderer/quality.js?v=1';
 import {Coast,city,zone} from './rules.js?v=4';
 import {crowd} from './walkers.js';
 import {streets,shops,makeHead} from './town.js';
@@ -21,7 +22,19 @@ const T=THREE,{sin,cos,min,max,abs,floor,PI,atan,exp}=Math,{x,y,road,turn,slope,
 let seed=34871;function rng(){return (seed=(1664525*seed+1013904223)>>>0)/4294967296}
 const gpu=await startGPU($('scene')).catch(error=>{console.warn('WebGPU unavailable:',error.message);return null});
 document.body.dataset.renderer=gpu?'WebGPU':'WebGL';
-$('graphics').textContent=document.body.dataset.renderer;
+const graphicsProfile=getGraphicsProfile();
+document.body.dataset.quality=graphicsProfile.key;
+$('graphics').textContent=document.body.dataset.renderer+' · '+graphicsProfile.label;
+const qualitySelect=$('quality');
+if(qualitySelect){
+ qualitySelect.value=graphicsProfile.requested;
+ qualitySelect.addEventListener('change',()=>{
+  const url=new URL(location.href);
+  if(qualitySelect.value==='auto')url.searchParams.delete('quality');
+  else url.searchParams.set('quality',qualitySelect.value);
+  location.href=url.href;
+ });
+}
 const vec=(...v)=>new T.Vector3(...v),scene=new T.Scene(),renderer=gpu||new T.WebGLRenderer({canvas:$('scene'),antialias:true,powerPreference:'high-performance'});
 const red=0xfc492b,mint=0x19ebce,white=0xffefd2,ink=0x191f2e,honey=0xffaf28;
 const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,14,10),pipe=new T.CylinderGeometry(1,1,1,10),leaf=new T.ConeGeometry(1,1,8),rock=new T.DodecahedronGeometry(1);
@@ -720,7 +733,7 @@ function beep(f,d=.13){
 }
 function layout(){
  const w=innerWidth,h=innerHeight;
- renderer.setPixelRatio(min(1.25,1570/w,1000/h,devicePixelRatio));renderer.setSize(w,h,false);renderer.setScissorTest(true)
+ renderer.setPixelRatio(getRenderPixelRatio(w,h,graphicsProfile));renderer.setSize(w,h,false);renderer.setScissorTest(true)
 }
 layout();addEventListener('resize',layout);
 document.body.classList.add('market');$('trackName').textContent=routes[zone];$('crouch').hidden=!city;$('score').hidden=!city;
