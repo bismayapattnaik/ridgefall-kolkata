@@ -26,6 +26,7 @@ jobs:
           node --check gpu.js
           node --check rules.js
           node --check renderer/quality.js
+          node --check renderer/photoreal-world.js
           node --check town.js
           node --check walkers.js
       - name: Check patch whitespace
@@ -167,7 +168,8 @@ jobs:
               });
               await page.goto('http://127.0.0.1:4174/?map=' + map + '&quality=high', { waitUntil: 'domcontentloaded' });
               await page.waitForFunction(() => document.body.classList.contains('interactive'), null, { timeout: 45000 });
-              const renderer = await page.locator('#graphics').innerText();
+              await page.locator('#graphics').waitFor({ state: 'attached', timeout: 5000 });
+              const renderer = await page.locator('#graphics').evaluate(el => el.textContent || '');
               if (!/^(WEBGPU|WEBGL)\s*·\s*HIGH$/i.test(renderer.trim())) failures.push('map ' + map + ': unrecognised renderer status: ' + renderer);
               renderers.add(renderer.trim());
               if (await page.locator('#startup-error').count()) {
