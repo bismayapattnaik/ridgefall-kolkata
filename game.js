@@ -1,7 +1,7 @@
 'use strict';
-import {startGPU} from './gpu.js?v=9';
+import {startGPU} from './gpu.js?v=10';
 import {getGraphicsProfile,getRenderPixelRatio} from './renderer/quality.js?v=2';
-import {addPhotorealWorld} from './renderer/photoreal-world.js?v=1';
+import {addPhotorealWorld} from './renderer/photoreal-world.js?v=2';
 import {Coast,city,zone} from './rules.js?v=4';
 import {crowd} from './walkers.js?v=2';
 import {streets,shops,makeHead} from './town.js?v=2';
