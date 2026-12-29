@@ -139,7 +139,7 @@ jobs:
             args: [
               '--enable-unsafe-webgpu',
               '--enable-features=Vulkan',
-              '--use-angle=swiftshader',
+              '--use-vulkan=swiftshader',
               '--disable-vulkan-surface',
               '--ignore-gpu-blocklist',
               '--disable-dev-shm-usage'
