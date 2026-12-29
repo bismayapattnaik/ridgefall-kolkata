@@ -124,10 +124,12 @@ scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(graphicsPro
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:22,bottom:-22,near:2,far:136});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00036;sun.shadow.normalBias=.023; if(city){Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14});sun.shadow.camera.updateProjectionMatrix()}
 const skytex=new T.TextureLoader().load(typeof scans!=='undefined'?scans['kiara.jpg']:'assets/kiara.jpg',texture=>{
  if(!gpu){
-  const environment=texture.clone();environment.mapping=T.EquirectangularReflectionMapping;environment.needsUpdate=true;
-  const pmrem=new T.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
-  scene.environment=pmrem.fromEquirectangular(environment).texture;scene.environmentIntensity=1.05;
-  environment.dispose();pmrem.dispose();
+  try{
+   const environment=texture.clone();environment.mapping=T.EquirectangularReflectionMapping;environment.needsUpdate=true;
+   const pmrem=new T.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
+   scene.environment=pmrem.fromEquirectangular(environment).texture;scene.environmentIntensity=1.05;
+   environment.dispose();pmrem.dispose();
+  }catch(error){console.warn('Environment reflections unavailable:',error)}
  }
 });
 skytex.colorSpace=T.SRGBColorSpace;skytex.anisotropy=graphicsProfile.anisotropy;
@@ -172,7 +174,7 @@ function scanned(name,repeat,shade){
  function load(m){
   const t=new T.TextureLoader().load('assets/'+name+'-'+m+'.jpg');
   if(m==='Diffuse')t.colorSpace=T.SRGBColorSpace;
-  t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.setScalar(repeat);t.anisotropy=4;return t
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.setScalar(repeat);t.anisotropy=graphicsProfile.anisotropy;return t
  }
  const material=new T.MeshStandardMaterial({map:load('Diffuse'),normalMap:load('nor_gl'),color:shade,normalScale:new T.Vector2(.63,.63),roughness:.86,metalness:.015,side:T.DoubleSide});
  const seed=[...name].reduce((n,ch)=>n+ch.charCodeAt(0),0);
