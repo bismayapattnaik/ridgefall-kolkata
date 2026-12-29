@@ -234,8 +234,9 @@ ribbon(8,30,cliffMat,-.2,-31);ribbon(29,52,0x673d33,-29,-220);
 // larger headlands. The terrain is visual-only and never changes race physics.
 if(!city){
  const terrainMaterial=new T.MeshStandardMaterial({
-  map:grit.map,color:zone===3?0x777b62:zone===2?0x8b7564:0x9a8975,
-  roughness:.98,metalness:0,side:T.DoubleSide
+  map:grit.map,normalMap:grit.normalMap,roughnessMap:grit.roughnessMap,
+  color:zone===3?0x777b62:zone===2?0x8b7564:0x9a8975,
+  normalScale:new T.Vector2(.34,.34),roughness:.98,metalness:0,side:T.DoubleSide
  });
  function roadsideTerrain(side){
   const stations=Math.ceil((distance+220)/7),cross=[5.72,6.15,6.9,8.2,10.4,13.8,18.5,24.5,32];
