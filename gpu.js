@@ -63,6 +63,22 @@ export async function startGPU(canvas,quality={}){
  const envLevels=10,envTexture=d.createTexture({size:[512,256],format:'rgba8unorm',mipLevelCount:envLevels,usage:Tex.TEXTURE_BINDING|Tex.COPY_DST});
  const envMip=document.createElement('canvas'),envMipPen=envMip.getContext('2d');
  for(let level=0;level<envLevels;level++){const w=Math.max(1,512>>level),h=Math.max(1,256>>level);envMip.width=w;envMip.height=h;envMipPen.drawImage(envCanvas,0,0,w,h);queue.copyExternalImageToTexture({source:envMip},{texture:envTexture,mipLevel:level},[w,h]);}
+ // Replace the placeholder studio gradient with Ridgefall's own loaded sky
+ // panorama. This makes diffuse IBL and rough reflections agree with the
+ // visible course lighting instead of reflecting an unrelated environment.
+ let envSource=null;
+ function syncEnvironment(source){
+  if(!source||source.complete===false||!source.width||source===envSource)return;
+  envPen.clearRect(0,0,512,256);
+  envPen.drawImage(source,0,0,512,256);
+  for(let level=0;level<envLevels;level++){
+   const w=Math.max(1,512>>level),h=Math.max(1,256>>level);
+   envMip.width=w;envMip.height=h;envMipPen.clearRect(0,0,w,h);
+   envMipPen.drawImage(envCanvas,0,0,w,h);
+   queue.copyExternalImageToTexture({source:envMip},{texture:envTexture,mipLevel:level},[w,h]);
+  }
+  envSource=source;
+ }
  const envSampler=d.createSampler({minFilter:'linear',magFilter:'linear',mipmapFilter:'linear',addressModeU:'repeat',addressModeV:'clamp-to-edge',maxAnisotropy:Math.max(1,Math.min(16,quality.anisotropy||4))});
  const environment=group(environmentLayout,envSampler,envTexture.createView());
  function image(t){
@@ -136,6 +152,7 @@ export async function startGPU(canvas,quality={}){
  const depthPass=view=>({view,depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'});
  function render(scene,cam,sun,refs,env){
   if(stop)return;
+  syncEnvironment(refs.sky?.material?.map?.image);
   const w=canvas.width,h=canvas.height;
   if(!color||color.width!==w||color.height!==h){
    color?.destroy();depthTex?.destroy();
@@ -247,14 +264,24 @@ fn project(m:mat4x4f,p:vec4f)->vec4f{
  return vec4f(c.xy,.5*(c.z+c.w),c.w);
 }
 @vertex fn vs(v:Input)->Vary{
- let item=list[v.id];let m=item.world;let p=m*vec4f(v.pos,1.);
+ let item=list[v.id];let m=item.world;
+ // Alpha-tested foliage receives subtle vertex wind. The same deformation is
+ // mirrored in the shadow pass so leaves do not detach from their shadows.
+ let phase=F.eye.w*1.35+v.pos.x*.17+v.pos.z*.11;
+ let bend=select(0.,1.,item.props.x==6.);
+ let local=v.pos+vec3f(sin(phase)*.042*bend*max(v.pos.y,0.),0.,cos(phase*.83)*.021*bend*max(v.pos.y,0.));
+ let p=m*vec4f(local,1.);
  // Inverse transpose for rotated, nonuniformly scaled limb and prop matrices.
  let a=m[0].xyz;let b=m[1].xyz;let c=m[2].xyz;
  let n=mat3x3f(a/max(dot(a,a),1e-9),b/max(dot(b,b),1e-9),c/max(dot(c,c),1e-9))*v.normal;
  return Vary(project(F.vp,p),p.xyz,n,v.paint,v.id);
 }
 @vertex fn sunVS(v:Input)->Vary{
- let p=list[v.id].world*vec4f(v.pos,1.);
+ let item=list[v.id];
+ let phase=F.eye.w*1.35+v.pos.x*.17+v.pos.z*.11;
+ let bend=select(0.,1.,item.props.x==6.);
+ let local=v.pos+vec3f(sin(phase)*.042*bend*max(v.pos.y,0.),0.,cos(phase*.83)*.021*bend*max(v.pos.y,0.));
+ let p=item.world*vec4f(local,1.);
  return Vary(project(F.light,p),p.xyz,v.normal,v.paint,v.id);
 }
 @fragment fn sunFS(o:Vary){
@@ -286,6 +313,12 @@ fn noise(p:vec2f)->f32{
  let a=q+dot(q,q.zyx+33.33);
  return fract((a.x+a.y)*a.z);
 }
+fn valueNoise(p:vec2f)->f32{
+ let cell=floor(p);let f=fract(p);let u=f*f*(vec2f(3.)-2.*f);
+ let a=noise(cell);let b=noise(cell+vec2f(1.,0.));
+ let c=noise(cell+vec2f(0.,1.));let d=noise(cell+vec2f(1.,1.));
+ return mix(mix(a,b,u.x),mix(c,d,u.x),u.y);
+}
 @fragment fn fs(o:Vary,@builtin(front_facing) front:bool)->@location(0) vec4f{
  let obj=list[o.id];let kind=i32(obj.props.x);
  let uv=o.a.xy*obj.props.zw;
@@ -303,10 +336,16 @@ fn noise(p:vec2f)->f32{
  var gloss=obj.extra.w;
  var trans=0.;
  if(kind==1){
-   let sky=mix(base,vec3f(.75,.8,.88),smoothstep(.72,1.,1.-abs(V.y))*.62);
+   // Preserve the course panorama, then add a restrained atmospheric scattering
+   // layer so the skyline and distant terrain sit in the same light as the road.
+   let horizon=pow(clamp(1.-abs(V.y),0.,1.),3.2);
+   let warm=select(vec3f(.78,.83,.91),vec3f(1.,.78,.55),F.weather.w==1.);
+   let sky=mix(base,base*warm+horizon*vec3f(.105,.082,.061),.19+horizon*.31);
    let disc=max(dot(-V,L),0.);
-   let flare=vec3f(1.,.73,.49)*(pow(disc,14.)*.72+pow(disc,45.)*1.4+pow(disc,700.)*3.+smoothstep(.9997,.9999,disc)*10.);
-   return vec4f((sky+flare)*F.weather.z,1.);
+   let halo=pow(disc,9.)*.11+pow(disc,24.)*.27+pow(disc,88.)*.62;
+   let flare=vec3f(1.,.77,.54)*(halo+pow(disc,700.)*4.+smoothstep(.9997,.9999,disc)*10.);
+   let haze=horizon*vec3f(.095,.105,.12)*(1.-F.weather.z);
+   return vec4f((sky+flare+haze)*F.weather.z,1.);
  }
  if(kind==2){
    let ripple=vec2f(sin(o.p.x*.73+F.eye.w)*cos(o.p.z*.21+F.eye.w),sin(o.p.z*.7+F.eye.w));
@@ -335,10 +374,19 @@ fn noise(p:vec2f)->f32{
    n=normalize(n+weight*(t*bump.x+b*bump.y)*sign(dx.x*dy.y-dy.x*dx.y));
    if(kind==4){
     let e=abs(uv.x-1.);
-    let dust=.95+.07*sin(e*43.)+.06*cos(e*29.+uv.y*.7);
-    base*=dust*(1.-.49*rain)*(1.-.43*smoothstep(.78,1.,e));
+    let wear=valueNoise(o.p.xz*vec2f(.31,.12));
+    let grain=valueNoise(o.p.xz*vec2f(2.7,1.9));
+    let dust=.94+.055*sin(e*43.)+.045*cos(e*29.+uv.y*.7);
+    base*=dust*(.965+.07*(grain-.5))*(1.-.49*rain)*(1.-.43*smoothstep(.78,1.,e));
+    // Rain gathers in shallow irregular patches; their lower roughness creates
+    // broken, road-aligned highlights instead of a uniform plastic wet sheen.
+    let puddle=smoothstep(.56,.82,wear)*rain;
+    base=mix(base,base*vec3f(.69,.78,.83),puddle*.24);
     base=mix(base,vec3f(.58,.66,.74),snow*smoothstep(.61,.97,e+.08*noise(floor(o.p.xz*7.))));
-    gloss=.19+.6*rain;
+    gloss=mix(.19,.91,rain*(.52+puddle*.38));
+   }else{
+    let stoneGrain=valueNoise(o.p.xz*vec2f(.47,.63));
+    base*=.94+.12*stoneGrain;
    }
  }else if(kind==6){
    trans=.46*max(dot(-L,n),0.);base=mix(base,vec3f(.76,.82,.85),snow*.45);
@@ -354,7 +402,8 @@ fn noise(p:vec2f)->f32{
  let vh=max(0.,dot(V,H));
  let daylight=select(vec3f(1.,.86,.73),vec3f(1.48,.93,.46),F.weather.w==1.);let light=F.sun.w*daylight;
  // GGX/Trowbridge-Reitz microfacet BRDF with Schlick Fresnel and Smith masking.
- let rough=clamp((.82-.78*gloss)*obj.surface.y*roughTex,.045,.98);
+ let wetRoad=select(0.,rain,kind==4);
+ let rough=clamp((.82-.78*gloss)*obj.surface.y*roughTex*(1.-.24*wetRoad),.045,.98);
  let alpha=rough*rough;
  let alpha2=alpha*alpha;
  let denom=nh*nh*(alpha2-1.)+1.;
@@ -377,8 +426,14 @@ fn noise(p:vec2f)->f32{
  col+=specular*nl*light*sh+reflected*Fv*(.10+.22*(1.-rough)) + gloss*.08*fres*vec3f(.68,.8,.96)+emit;
  if(kind==4){col+=vec3f(.09,.095,.10)*fres;}
  if(F.weather.w==1.){col+=vec3f(1.,.62,.27)*pow(max(0.,dot(-V,L)),12.)*.14*sh;}
- let mist=1.-exp(-pow(d*F.mist.w,2.));
- col=mix(col,F.mist.rgb,mist);
+ // Height-aware aerial perspective: distant objects fade toward the lit
+ // horizon instead of disappearing into a flat, uniform fog colour.
+ let horizonLift=pow(clamp(1.-abs(V.y),0.,1.),2.);
+ let mist=1.-exp(-pow(d*F.mist.w,2.)*(.82+.24*horizonLift));
+ let sunScatter=pow(max(dot(V,-L),0.),5.)*mist*.075;
+ let hazeColour=mix(F.mist.rgb,F.mist.rgb*vec3f(1.12,1.045,.91),horizonLift*.42);
+ col=mix(col,hazeColour,mist);
+ col+=sunScatter*vec3f(1.,.73,.48);
  return vec4f(col,obj.tint.a*tex.a);
 }`;
 const gradeShader=`struct Frame {
@@ -439,5 +494,10 @@ fn noise(p:vec2f)->f32{
  }
  // ACES fitted filmic tonemapping preserves highlight detail in bright snow and sun glints.
  c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3f(0.),vec3f(1.));
- return vec4f(pow(max(c,vec3f(0.)),vec3f(.4545)),1.);
+ // A restrained lens vignette and time-varying fine grain add photographic
+ // texture without obscuring the racing line or HUD.
+ let vignette=1.-.105*smoothstep(.22,.86,length(ray*vec2f(F.screen.x/F.screen.y,1.)));
+ let grain=(noise(p.xy+vec2f(F.eye.w*37.,F.eye.w*19.))-.5)*.012;
+ c=max(c*vignette+grain,vec3f(0.));
+ return vec4f(pow(c,vec3f(.4545)),1.);
 }`;

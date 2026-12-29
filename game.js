@@ -1,5 +1,5 @@
 'use strict';
-import {startGPU} from './gpu.js?v=7';
+import {startGPU} from './gpu.js?v=9';
 import {getGraphicsProfile,getRenderPixelRatio} from './renderer/quality.js?v=2';
 import {Coast,city,zone} from './rules.js?v=4';
 import {crowd} from './walkers.js?v=2';
@@ -119,8 +119,11 @@ const skyFill=new T.HemisphereLight(city?0xd4e4ff:0xf2f5ff,city?0xa2938c:0xe3cbb
 scene.add(skyFill);
 const sun=new T.DirectionalLight(city?0xffebd3:0xffdfad,4.21);
 const solar=city?vec(.17,.42,-.89).normalize():vec(.19,.33,-.94).normalize();
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(graphicsProfile.shadowMapSize,graphicsProfile.shadowMapSize);
+const shadowInterval=graphicsProfile.key==='ultra'?1:graphicsProfile.key==='high'?2:graphicsProfile.key==='medium'?3:0;
+renderer.shadowMap.enabled=!gpu&&shadowInterval>0;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+scene.add(sun,sun.target);sun.castShadow=!!gpu||shadowInterval>0;sun.shadow.mapSize.set(graphicsProfile.shadowMapSize,graphicsProfile.shadowMapSize);
+let shadowTick=0;
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:22,bottom:-22,near:2,far:136});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00036;sun.shadow.normalBias=.023; if(city){Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14});sun.shadow.camera.updateProjectionMatrix()}
 const skytex=new T.TextureLoader().load(typeof scans!=='undefined'?scans['kiara.jpg']:'assets/kiara.jpg',texture=>{
  if(!gpu){
@@ -230,6 +233,41 @@ ribbon(-16,-7,cliffMat,s=>3+2.9*sin(s*.058),-.4);
 ribbon(-44,-15,cliffMat,s=>8+sin(s*.04)*7,s=>3+2.9*sin(s*.058));
 ribbon(8,30,cliffMat,-.2,-31);ribbon(29,52,0x673d33,-29,-220);
 }
+// Continuous roadside terrain closes the gap between the road ribbons and the
+// larger headlands. The terrain is visual-only and never changes race physics.
+if(!city){
+ const terrainMaterial=new T.MeshStandardMaterial({
+  map:grit.map,normalMap:grit.normalMap,roughnessMap:grit.roughnessMap,
+  color:zone===3?0x777b62:zone===2?0x8b7564:0x9a8975,
+  normalScale:new T.Vector2(.34,.34),roughness:.98,metalness:0,side:T.DoubleSide
+ });
+ function roadsideTerrain(side){
+  const stations=Math.ceil((distance+220)/7),cross=[5.72,6.15,6.9,8.2,10.4,13.8,18.5,24.5,32];
+  const vertices=[],uv=[],indices=[];
+  for(let i=0;i<=stations;i++){
+   const s=-40+i*7;
+   for(let j=0;j<cross.length;j++){
+    const t=j/(cross.length-1),u=side*cross[j];
+    const broad=sin(s*.017+side*1.7)*.58+sin(s*.0063+side)*1.05;
+    const ridge=sin(s*.041+t*7.4+side)*(.12+t*.52)+cos(s*.093-t*5.2)*(.045+t*.17);
+    const berm=Math.sin(t*PI)*(.24+zone*.08);
+    const height=-.42+broad*(.2+t*.72)+ridge+berm;
+    const p=position(s,u,height);
+    vertices.push(p.x,p.y,p.z);uv.push(s/19,t*5.5);
+    if(i&&j){
+     const a=i*cross.length+j,b=a-cross.length;
+     indices.push(b-1,b,a,a,b,a+1);
+    }
+   }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,terrainMaterial);mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
+ }
+ roadsideTerrain(-1);roadsideTerrain(1);
+}
 for(let k of [-1,1]){ribbon(k*5.23-.062,k*5.23+.062,0xd1cbb8,.025,.025);ribbon(k*.101-.05,k*.101+.05,city?0xbda56d:0xd2aa59,.023,.023)}
 const batches=new Map(),helper=new T.Object3D();
 function put(g,c,p,w,h,d,rx=0,ry=0,rz=0){
@@ -238,7 +276,7 @@ function put(g,c,p,w,h,d,rx=0,ry=0,rz=0){
 }
 const scenery=[];function bake(parent=scene){
  for(let {g,m,list} of batches.values()){
-  if(list.length<100){let im=new T.InstancedMesh(g,m,list.length);list.forEach((a,i)=>im.setMatrixAt(i,a));parent.add(im);continue}
+  if(list.length<48){let im=new T.InstancedMesh(g,m,list.length);list.forEach((a,i)=>im.setMatrixAt(i,a));parent.add(im);continue}
   const groups=new Map();
   for(let matrix of list){let n=floor(-matrix.elements[14]/88);if(!groups.has(n))groups.set(n,[]);groups.get(n).push(matrix)}
   for(let [chunk,items] of groups){let im=new T.InstancedMesh(g,m,items.length);items.forEach((a,i)=>im.setMatrixAt(i,a));im.userData.station=chunk*88+44;scenery.push(im);parent.add(im)}
@@ -253,11 +291,11 @@ function bar(a,b,w,c,g=pipe){
 const timber=0x68443b,metal=0xb2aba3,greens=[0x21473e,0x375936,0x617538,0x7a8237];
 const plane=new T.PlaneGeometry();
 if(!city){
-for(let j=0;j<41;j++){
+for(let j=0;j<(graphicsProfile.key==='low'?22:41);j++){
  const s=j*54,u=145+sin(s)*62;
  put(rock,cliffMat,vec(u,-212,-s),46,60+sin(s*.02)*32,59,0,.8)
 }
-for(let j=0;j<60;j++){
+for(let j=0;j<(graphicsProfile.key==='low'?32:60);j++){
  const s=j*39;
  put(rock,grit,vec(-114,-18+y(s),-s),61,42+cos(s*.05)*14,69,.2,.7)
 }
@@ -269,7 +307,7 @@ for(let s of [181,722,1396]){
  put(pipe,bright(0xffdd83),base.clone().add(vec(0,18,0)),1.3,1.8,1.3);
  put(leaf,0xb32719,base.clone().add(vec(0,19.86,0)),2.15,2,2.15)
 }
-for(let j=0;j<29;j++){
+for(let j=0;j<(graphicsProfile.key==='low'?16:29);j++){
  let a=110+sin(j*32)*27,b=-72*j;
  put(rock,0x414152,vec(a,-206,b),18,24,26);
  put(rock,0x716049,vec(a+12,-201,b+12),7,33,11)
@@ -326,8 +364,18 @@ function oak(s,u,h){
    let q=t.clone().add(vec(cos(ang)*r*.65,h*(.13+rng()*.16),sin(ang)*r*.66));
    bar(t,q,.059,bark);
    let size=h*(.46+.31*rng());
-   for(let n=0;n<2;n++)put(plane,leafMat[(i+j)%3],q.clone().add(vec(0,size*.29,0)),size,size*.93,1,rng()*.81-.5,ang+n*1.57,1.45*(rng()-.5))
+   for(let n=0;n<3;n++)put(plane,leafMat[(i+j+n)%3],q.clone().add(vec((n-1)*size*.13,size*(.24+n*.075),(n-1)*size*.08)),size*(.72+n*.13),size*(.74+n*.08),1,rng()*.81-.5,ang+n*1.31,1.45*(rng()-.5))
   }
+ }
+}
+const pineMaterials=[0x172f28,0x244234,0x34543b,0x49613e].map(color=>new T.MeshStandardMaterial({color,roughness:.96,metalness:0}));
+function pine(s,u,h){
+ const base=position(s,u,-.58),trunk=.105+h*.005;
+ put(pipe,bark,base.clone().add(vec(0,h*.49,0)),trunk,h*.98,trunk);
+ for(let j=0;j<5;j++){
+  const y=h*(.36+j*.125),radius=h*(.19-j*.022);
+  put(leaf,pineMaterials[(j+floor(rng()*2))%pineMaterials.length],
+   base.clone().add(vec(0,y,0)),radius,h*.27,radius,0,rng()*PI*2,0);
  }
 }
 function verge(s){
@@ -362,11 +410,34 @@ function wires(){
  }
 }
 if(!city)wires();
+// Layered understory: low shrubs, saplings and ground cover add depth between
+// the larger trees without touching the collision or hazard systems.
+if(zone===1||zone===3){
+ const shrubMat=[0x334b32,0x4e6038,0x697342,0x8a8050].map(c=>new T.MeshLambertMaterial({color:c,roughness:1}));
+ const shrubStep=zone===3?(graphicsProfile.key==='low'?4.6:2.35):(graphicsProfile.key==='low'?5:3.25);
+ for(let s=-24;s<distance+120;s+=shrubStep){
+  for(const side of [-1,1]){
+   const count=zone===3?4:3;
+   for(let n=0;n<count;n++){
+    const u=side*(7.2+rng()*(zone===3?9.5:7.2));
+    const z=.15+rng()*.18,h=(zone===3?1.05:0.72)+rng()*(zone===3?1.15:.72);
+    const p=position(s+rng()*2.1,u,z);
+    put(leaf,shrubMat[floor(rng()*shrubMat.length)],p,h*.56,h,h*.56,rng()*.18,rng()*PI*2,rng()*.18);
+    if(rng()<.62)put(leaf,shrubMat[floor(rng()*shrubMat.length)],p.clone().add(vec((rng()-.5)*.8,h*.25,(rng()-.5)*.8)),h*.34,h*.7,h*.34,rng()*.2,rng()*PI*2,rng()*.2);
+   }
+   for(let n=0;n<5;n++){
+    const u=side*(6.05+rng()*2.3),p=position(s+rng()*shrubStep,u,.11);
+    const h=.28+rng()*.42;
+    put(leaf,shrubMat[n%shrubMat.length],p,h*.34,h,h*.34,.1,rng()*PI*2,.1);
+   }
+  }
+ }
+}
 const chevrons=[-1,1].map(k=>new T.MeshBasicMaterial({map:tex(128,128,c=>{
  c.fillStyle='#ffb41a';c.fillRect(0,0,128,128);c.translate(64,64);c.scale(k,1);c.beginPath();c.moveTo(-48,-57);c.lineTo(-7,-57);c.lineTo(50,0);c.lineTo(-7,57);c.lineTo(-48,57);c.lineTo(8,0);c.fillStyle='#16151e';c.fill()
 })}));
 if(!city){
-for(let s=-25;s<distance+118;s+=4){
+for(let s=-25;s<distance+118;s+=(graphicsProfile.key==='low'?6.5:4)){
  let a=position(s,5.88,.73),b=position(s+4,5.88,.73);
  bar(a,b,.16,metal,box);bar(a.clone().add(vec(0,-.23,0)),b.clone().add(vec(0,-.23,0)),.105,metal,box);
  put(box,timber,position(s,5.88,.34),.17,1.16,.16);
@@ -376,14 +447,14 @@ for(let s=-25;s<distance+118;s+=4){
   put(box,timber,position(s,-k*6.24,.74),.104,1.6,.1);
   put(box,chevrons[(k+1)/2],position(s,-k*6.24,1.68),1.02,1.02,.09,0,-atan(slope(s)))
  }
- if(zone!==2&&rng()<.57)oak(s,-6.93-rng(),5.7+rng()*5.3);
- if(zone!==2&&(rng()<.32||s===7||s===23))oak(s,7.28,5.5+rng()*4.6);
+ if(zone!==2&&zone!==3&&rng()<.57)oak(s,-6.93-rng(),5.7+rng()*5.3);
+ if(zone!==2&&zone!==3&&(rng()<.32||s===7||s===23))oak(s,7.28,5.5+rng()*4.6);
  verge(s);
  let r=.33+rng()**2*3.54;
  rng();put(rock,cliffMat,position(s,-8.5-r*.42,r*.46),r,r*1.38,r*1.4,rng()*.48,rng());
 }
- if(zone===2||zone===3)for(let s=-25;s<distance+106;s+=4.6)for(let z of [-1,1]){
- if(zone===3){oak(s,z*(7.6+rng()*2),9+rng()*6);oak(s,z*(11+rng()*5),12)}
+ if(zone===2||zone===3)for(let s=-25;s<distance+106;s+=(graphicsProfile.key==='low'?8.2:4.6))for(let z of [-1,1]){
+ if(zone===3){pine(s,z*(7.6+rng()*2),23+rng()*13);if(rng()<.84)pine(s,z*(13+rng()*6),28+rng()*14)}
  else put(rock,cliffMat,position(s,z*(11+rng()*2),1),4.4,7+rng()*12,5,rng()*.4,rng())
  }
 }
@@ -711,9 +782,9 @@ scene.traverse(m=>{
  }
 });
 const grade=new T.Scene(),screenCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const film=new T.WebGLRenderTarget(16,16,{depthBuffer:true,samples:renderer.capabilities?.isWebGL2?2:0});
+const film=new T.WebGLRenderTarget(16,16,{depthBuffer:true,samples:graphicsProfile.key==='low'?0:renderer.capabilities?.isWebGL2?2:0});
 const uniforms={texel:{value:film.texture},strength:{value:0},light:{value:new T.Vector2()},dimensions:{value:new T.Vector2()}};
-const canBlur=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+const canBlur=graphicsProfile.key!=='low'&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
 const finalPass=new T.ShaderMaterial({
  uniforms,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -739,6 +810,10 @@ const finalPass=new T.ShaderMaterial({
  c=mix(vec3(dot(c,vec3(.24,.63,.13))),c,.86);
  c=pow(max(c,vec3(.0)),vec3(1.04,1.054,1.084));
  c=c*(1.0+.07*c)/(.96+.15*c);
+ // Keep the WebGL fallback visually aligned with the WebGPU film finish.
+ float vignette=1.0-.105*smoothstep(.22,.86,length(v*vec2(dimensions.x/dimensions.y,1.)));
+ float grain=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;
+ c=max(c*vignette+grain*.012,vec3(0.));
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`
@@ -753,6 +828,7 @@ function expose(width,height,i,p,menu){
  const ratio=renderer.getPixelRatio(),w=floor(width*ratio),h=floor(height*ratio);
  if(film.width!==w||film.height!==h)film.setSize(w,h);
  const sunUV=orb.position.clone().project(cam);
+ if(renderer.shadowMap.enabled&&++shadowTick%shadowInterval===0)renderer.shadowMap.needsUpdate=true;
  uniforms.light.value.set(sunUV.x*.5+.5,sunUV.y*.5+.5);uniforms.dimensions.value.set(w,h);
  uniforms.strength.value=canBlur&&!menu?cap((p.v-7)*(city?.0046:.0024),0,.075):0;
  renderer.setRenderTarget(film);renderer.render(scene,cam);
