@@ -436,7 +436,10 @@ fn valueNoise(p:vec2f)->f32{
  let irradiance=textureSampleLevel(envMap,envSampler,envUV(n),5.).rgb;
  let reflected=textureSampleLevel(envMap,envSampler,envUV(R),rough*8.).rgb;
  let ambient=irradiance*(1.-.18*rain)*(1.-.12*snow);
- var col=base*ambient*(1.-metalness)+diffuseColor*.3183099*nl*light*sh;
+ // Thin foliage transmits warm sunlight through the leaf instead of
+ // shading like opaque plastic; this is especially visible against the sun.
+ let leafTransmission=base*vec3f(.98,1.12,.55)*trans*light*sh*.24;
+ var col=base*ambient*(1.-metalness)+diffuseColor*.3183099*nl*light*sh+leafTransmission;
  // Split-sum GGX environment BRDF (Epic/Filament approximation). The
  // roughness-prefiltered panorama supplies radiance; this fit supplies the
  // view-dependent Fresnel/visibility term instead of a hand-tuned reflection.
