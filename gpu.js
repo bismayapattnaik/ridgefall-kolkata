@@ -303,6 +303,12 @@ fn noise(p:vec2f)->f32{
  let a=q+dot(q,q.zyx+33.33);
  return fract((a.x+a.y)*a.z);
 }
+fn valueNoise(p:vec2f)->f32{
+ let cell=floor(p);let f=fract(p);let u=f*f*(vec2f(3.)-2.*f);
+ let a=noise(cell);let b=noise(cell+vec2f(1.,0.));
+ let c=noise(cell+vec2f(0.,1.));let d=noise(cell+vec2f(1.,1.));
+ return mix(mix(a,b,u.x),mix(c,d,u.x),u.y);
+}
 @fragment fn fs(o:Vary,@builtin(front_facing) front:bool)->@location(0) vec4f{
  let obj=list[o.id];let kind=i32(obj.props.x);
  let uv=o.a.xy*obj.props.zw;
@@ -358,10 +364,19 @@ fn noise(p:vec2f)->f32{
    n=normalize(n+weight*(t*bump.x+b*bump.y)*sign(dx.x*dy.y-dy.x*dx.y));
    if(kind==4){
     let e=abs(uv.x-1.);
-    let dust=.95+.07*sin(e*43.)+.06*cos(e*29.+uv.y*.7);
-    base*=dust*(1.-.49*rain)*(1.-.43*smoothstep(.78,1.,e));
+    let wear=valueNoise(o.p.xz*vec2f(.31,.12));
+    let grain=valueNoise(o.p.xz*vec2f(2.7,1.9));
+    let dust=.94+.055*sin(e*43.)+.045*cos(e*29.+uv.y*.7);
+    base*=dust*(.965+.07*(grain-.5))*(1.-.49*rain)*(1.-.43*smoothstep(.78,1.,e));
+    // Rain gathers in shallow irregular patches; their lower roughness creates
+    // broken, road-aligned highlights instead of a uniform plastic wet sheen.
+    let puddle=smoothstep(.56,.82,wear)*rain;
+    base=mix(base,base*vec3f(.69,.78,.83),puddle*.24);
     base=mix(base,vec3f(.58,.66,.74),snow*smoothstep(.61,.97,e+.08*noise(floor(o.p.xz*7.))));
-    gloss=.19+.6*rain;
+    gloss=mix(.19,.91,rain*(.52+puddle*.38));
+   }else{
+    let stoneGrain=valueNoise(o.p.xz*vec2f(.47,.63));
+    base*=.94+.12*stoneGrain;
    }
  }else if(kind==6){
    trans=.46*max(dot(-L,n),0.);base=mix(base,vec3f(.76,.82,.85),snow*.45);
@@ -377,7 +392,8 @@ fn noise(p:vec2f)->f32{
  let vh=max(0.,dot(V,H));
  let daylight=select(vec3f(1.,.86,.73),vec3f(1.48,.93,.46),F.weather.w==1.);let light=F.sun.w*daylight;
  // GGX/Trowbridge-Reitz microfacet BRDF with Schlick Fresnel and Smith masking.
- let rough=clamp((.82-.78*gloss)*obj.surface.y*roughTex,.045,.98);
+ let wetRoad=select(0.,rain,kind==4);
+ let rough=clamp((.82-.78*gloss)*obj.surface.y*roughTex*(1.-.24*wetRoad),.045,.98);
  let alpha=rough*rough;
  let alpha2=alpha*alpha;
  let denom=nh*nh*(alpha2-1.)+1.;
