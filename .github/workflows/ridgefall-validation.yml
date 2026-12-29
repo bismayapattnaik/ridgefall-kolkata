@@ -73,7 +73,7 @@ jobs:
               }
               const solo = page.locator('#solo');
               if (!(await solo.isEnabled())) failures.push('map ' + map + ': Solo vs Bot is disabled');
-              await solo.click();
+              await solo.click({ noWaitAfter: true });
               await page.waitForFunction(() => document.querySelector('#title').hidden, null, { timeout: 10000 });
               if (!(await page.locator('#hud').isVisible())) failures.push('map ' + map + ': HUD did not appear after starting Solo vs Bot');
               await page.screenshot({ path: 'artifacts/course-' + map + '.png' });
@@ -85,7 +85,7 @@ jobs:
             mobile.on('pageerror', error => failures.push('mobile: ' + error.message));
             await mobile.goto('http://127.0.0.1:4173/?map=3&graphics=gl&quality=low', { waitUntil: 'domcontentloaded' });
             await mobile.waitForFunction(() => document.body.classList.contains('interactive'), null, { timeout: 30000 });
-            await mobile.locator('#solo').click();
+            await mobile.locator('#solo').click({ noWaitAfter: true });
             await mobile.waitForFunction(() => document.querySelector('#title').hidden, null, { timeout: 10000 });
             await mobile.locator('#pad').waitFor({ state: 'visible', timeout: 10000 });
             await mobile.locator('#pad button[data-bit="2"]').click();
