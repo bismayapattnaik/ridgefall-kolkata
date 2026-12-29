@@ -104,6 +104,11 @@ button:hover,button:focus-visible{border-color:white;filter:brightness(1.16)}
 #graphics{color:#dbff68}
 @media(max-width:760px),(max-height:535px){#route{gap:4px;margin:6px 0}#route a{padding:7px 4px;font-size:11px}#route a small{display:none}}
 @media(max-width:390px){#route{grid-template-columns:repeat(2,1fr)}}
+
+#quality-control{display:flex;align-items:center;gap:10px;margin:10px 0 16px;color:#e9eee5;font:bold 11px 'Segoe UI',Arial;letter-spacing:.12em;text-transform:uppercase}
+#quality-control select{appearance:none;border:1px solid #ffffff66;border-radius:5px;background:#142433d9;color:#fff;padding:9px 32px 9px 11px;font:700 12px 'Segoe UI',Arial;letter-spacing:.03em;cursor:pointer}
+#quality-control select:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+@media(max-height:565px){#quality-control{margin:5px 0;gap:7px}#quality-control select{padding:7px 25px 7px 8px;font-size:11px}}
 </style></head><body>
 <canvas id="scene"></canvas>
 <section id="title"><div id="menu">
@@ -111,6 +116,7 @@ button:hover,button:focus-visible{border-color:white;filter:brightness(1.16)}
 <h1>RIDGE<span>FALL</span></h1>
 <p id="intro">Loading the street and riders…</p>
 <nav aria-label="Choose a course" id="route"><a data-map="1" href="?v=all4&amp;map=1"><small>01</small>Sona Bay</a><a data-map="2" href="?v=all4&amp;map=2"><small>02</small>Kesar Pass</a><a data-map="3" href="?v=all4&amp;map=3"><small>03</small>Neelvan</a><a data-map="0" href="?v=all4&amp;map=0"><small>04</small>Sonagachi</a></nav><div id="levels" role="group" aria-label="Difficulty"><button data-level="0">Easy</button><button data-level="1" aria-pressed="true">Intermediate</button><button data-level="2">Hard</button></div>
+<div id="quality-control"><label for="quality">Graphics quality</label><select id="quality" aria-label="Graphics quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Balanced</option><option value="high">High</option><option value="ultra">Ultra</option></select></div>
 <div class="row"><button id="solo" class="main">Solo vs bot</button><button id="create">Create room</button><button id="enter">Join with code</button><button id="join" hidden>Wi-Fi race</button><button id="help">How to ride</button></div>
 <div id="guide">A / D or arrows to steer &nbsp; · &nbsp; W tuck &nbsp; · &nbsp; S slide &nbsp; · &nbsp; F kick · G guard · B duck · V camera</div>
 <button id="local" hidden>Offline split-screen</button>
