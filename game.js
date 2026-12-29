@@ -365,6 +365,16 @@ function oak(s,u,h){
   }
  }
 }
+const pineMaterials=[0x172f28,0x244234,0x34543b,0x49613e].map(color=>new T.MeshStandardMaterial({color,roughness:.96,metalness:0}));
+function pine(s,u,h){
+ const base=position(s,u,-.58),trunk=.105+h*.005;
+ put(pipe,bark,base.clone().add(vec(0,h*.49,0)),trunk,h*.98,trunk);
+ for(let j=0;j<5;j++){
+  const y=h*(.36+j*.125),radius=h*(.19-j*.022);
+  put(leaf,pineMaterials[(j+floor(rng()*2))%pineMaterials.length],
+   base.clone().add(vec(0,y,0)),radius,h*.27,radius,0,rng()*PI*2,0);
+ }
+}
 function verge(s){
  for(let k of [-1,1]){
   for(let i=0;i<10;i++){
@@ -434,14 +444,14 @@ for(let s=-25;s<distance+118;s+=4){
   put(box,timber,position(s,-k*6.24,.74),.104,1.6,.1);
   put(box,chevrons[(k+1)/2],position(s,-k*6.24,1.68),1.02,1.02,.09,0,-atan(slope(s)))
  }
- if(zone!==2&&rng()<.57)oak(s,-6.93-rng(),5.7+rng()*5.3);
- if(zone!==2&&(rng()<.32||s===7||s===23))oak(s,7.28,5.5+rng()*4.6);
+ if(zone!==2&&zone!==3&&rng()<.57)oak(s,-6.93-rng(),5.7+rng()*5.3);
+ if(zone!==2&&zone!==3&&(rng()<.32||s===7||s===23))oak(s,7.28,5.5+rng()*4.6);
  verge(s);
  let r=.33+rng()**2*3.54;
  rng();put(rock,cliffMat,position(s,-8.5-r*.42,r*.46),r,r*1.38,r*1.4,rng()*.48,rng());
 }
  if(zone===2||zone===3)for(let s=-25;s<distance+106;s+=4.6)for(let z of [-1,1]){
- if(zone===3){oak(s,z*(7.6+rng()*2),9+rng()*6);oak(s,z*(11+rng()*5),12)}
+ if(zone===3){pine(s,z*(7.6+rng()*2),23+rng()*13);if(rng()<.84)pine(s,z*(13+rng()*6),28+rng()*14)}
  else put(rock,cliffMat,position(s,z*(11+rng()*2),1),4.4,7+rng()*12,5,rng()*.4,rng())
  }
 }
