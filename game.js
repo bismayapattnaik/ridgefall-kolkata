@@ -1,5 +1,5 @@
 'use strict';
-import {startGPU} from './gpu.js?v=8';
+import {startGPU} from './gpu.js?v=9';
 import {getGraphicsProfile,getRenderPixelRatio} from './renderer/quality.js?v=2';
 import {Coast,city,zone} from './rules.js?v=4';
 import {crowd} from './walkers.js?v=2';
