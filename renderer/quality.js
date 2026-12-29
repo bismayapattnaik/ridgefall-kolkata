@@ -17,8 +17,9 @@ function autoPreset() {
 export function getGraphicsProfile() {
   const params = new URLSearchParams(location.search);
   const requested = params.get('quality');
-  const key = Object.hasOwn(PRESETS, requested) ? requested : autoPreset();
-  return { key, ...PRESETS[key], requested: requested || 'auto' };
+  const valid = Object.prototype.hasOwnProperty.call(PRESETS, requested);
+  const key = valid ? requested : autoPreset();
+  return { key, ...PRESETS[key], requested: valid ? requested : 'auto' };
 }
 
 export function getRenderPixelRatio(width, height, profile) {
