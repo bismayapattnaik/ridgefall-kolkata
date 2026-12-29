@@ -107,3 +107,82 @@ jobs:
           name: ridgefall-browser-smoke
           path: artifacts/*.png
           if-no-files-found: ignore
+
+  webgpu-smoke:
+    name: Native WebGPU renderer smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chromium with WebGPU support
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Start static server
+        run: |
+          python3 -m http.server 4174 --bind 127.0.0.1 > /tmp/ridgefall-webgpu-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4174/ >/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/ridgefall-webgpu-http.log
+          exit 1
+      - name: Verify native WebGPU startup and gameplay
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from 'playwright';
+          import fs from 'node:fs/promises';
+          const browser = await chromium.launch({
+            headless: true,
+            args: [
+              '--enable-unsafe-webgpu',
+              '--enable-features=Vulkan',
+              '--use-angle=swiftshader',
+              '--disable-vulkan-surface',
+              '--ignore-gpu-blocklist',
+              '--disable-dev-shm-usage'
+            ]
+          });
+          const failures = [];
+          await fs.mkdir('artifacts-webgpu', { recursive: true });
+          try {
+            for (const map of [0, 1, 2, 3]) {
+              const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+              page.on('pageerror', error => failures.push('map ' + map + ': ' + error.message));
+              page.on('console', message => {
+                if (message.type() === 'error') failures.push('map ' + map + ' console: ' + message.text());
+              });
+              await page.goto('http://127.0.0.1:4174/?map=' + map + '&quality=high', { waitUntil: 'domcontentloaded' });
+              await page.waitForFunction(() => document.body.classList.contains('interactive'), null, { timeout: 45000 });
+              const renderer = await page.locator('#graphics').innerText();
+              if (!renderer.includes('WebGPU')) failures.push('map ' + map + ': expected WebGPU, got ' + renderer);
+              if (await page.locator('#startup-error').count()) {
+                failures.push('map ' + map + ': ' + await page.locator('#startup-error').innerText());
+              }
+              const solo = page.locator('#solo');
+              if (!(await solo.isEnabled())) failures.push('map ' + map + ': Solo vs Bot is disabled');
+              await solo.click({ noWaitAfter: true });
+              await page.waitForFunction(() => document.querySelector('#title').hidden, null, { timeout: 10000 });
+              await page.waitForTimeout(1800);
+              if (!(await page.locator('#hud').isVisible())) failures.push('map ' + map + ': HUD did not appear');
+              await page.screenshot({ path: 'artifacts-webgpu/course-' + map + '.png' });
+              await page.close();
+            }
+          } finally {
+            await browser.close();
+          }
+          if (failures.length) {
+            console.error(failures.join('\\n'));
+            process.exit(1);
+          }
+          console.log('Native WebGPU renderer started and Solo vs Bot ran on all four courses.');
+          NODE
+      - name: Upload WebGPU screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ridgefall-webgpu-smoke
+          path: artifacts-webgpu/*.png
+          if-no-files-found: ignore
