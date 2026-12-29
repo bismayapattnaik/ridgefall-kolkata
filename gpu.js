@@ -14,7 +14,7 @@ export async function startGPU(canvas,quality={}){
  const uniform={visibility:S.VERTEX|S.FRAGMENT,buffer:{type:'uniform'}},sample={sampler:{}},img={texture:{}},depth={texture:{sampleType:'depth'}};
  const group=(layout,...resources)=>d.createBindGroup({layout,entries:resources.map((resource,binding)=>({binding,resource}))});
  const objects=layout([uniform,{visibility:S.VERTEX|S.FRAGMENT,buffer:{type:'read-only-storage'}},sample]);
- const material=layout([img,img]);
+ const material=layout([img,img,img,img]);
  const details=layout([depth,{sampler:{type:'comparison'}},img,img,img,img]);
  const tone=layout([uniform,sample,img,depth]);
  const module=d.createShaderModule({code:sceneShader}),post=d.createShaderModule({code:gradeShader});
@@ -44,7 +44,10 @@ export async function startGPU(canvas,quality={}){
  const globals=group(objects,{buffer:frames},{buffer:storage},sampler);
  const white=d.createTexture({size:[1,1],format:'rgba8unorm',usage:Tex.TEXTURE_BINDING|Tex.COPY_DST});
  queue.writeTexture({texture:white},new Uint8Array([255,255,255,255]),{},[1,1]);
- const blank=white.createView(),textures=new WeakMap(),materials=new WeakMap(),meshes=new WeakMap();
+ const blank=white.createView();
+ const blackTexture=d.createTexture({size:[1,1],format:'rgba8unorm',usage:Tex.TEXTURE_BINDING|Tex.COPY_DST});
+ queue.writeTexture({texture:blackTexture},new Uint8Array([0,0,0,255]),{},[1,1]);
+ const black=blackTexture.createView(),textures=new WeakMap(),materials=new WeakMap(),meshes=new WeakMap();
  const canvas2d=document.createElement('canvas'),pen=canvas2d.getContext('2d');
  function image(t){
   if(!t)return blank;
@@ -62,9 +65,9 @@ export async function startGPU(canvas,quality={}){
   const view=target.createView();textures.set(t,view);return view
  }
  function binding(m){
-  const a=image(m.map),b=image(m.normalMap),old=materials.get(m);
-  if(old&&a===old.a&&b===old.b)return old.bind;
-  const bind=group(material,a,b);materials.set(m,{a,b,bind});return bind
+  const a=image(m.map),b=image(m.normalMap),r=image(m.roughnessMap),metal=m.metalnessMap?image(m.metalnessMap):black,old=materials.get(m);
+  if(old&&a===old.a&&b===old.b&&r===old.r&&metal===old.metal)return old.bind;
+  const bind=group(material,a,b,r,metal);materials.set(m,{a,b,r,metal,bind});return bind
  }
  let lastMaps=[],extra;
  function maps(textures){
@@ -205,6 +208,8 @@ struct ObjectData { world:mat4x4f, tint:vec4f, props:vec4f, extra:vec4f }
 @group(0) @binding(2) var tile:sampler;
 @group(1) @binding(0) var albedo:texture_2d<f32>;
 @group(1) @binding(1) var normalMap:texture_2d<f32>;
+@group(1) @binding(2) var roughnessMap:texture_2d<f32>;
+@group(1) @binding(3) var metalnessMap:texture_2d<f32>;
 @group(2) @binding(0) var occluders:texture_depth_2d;
 @group(2) @binding(1) var compare:sampler_comparison;
 @group(2) @binding(2) var market:texture_2d<f32>;
@@ -313,6 +318,9 @@ fn noise(p:vec2f)->f32{
    trans=.46*max(dot(-L,n),0.);base=mix(base,vec3f(.76,.82,.85),snow*.45);
  }
  let sh=shade(o.p,n);
+ let roughTex=textureSampleGrad(roughnessMap,tile,uv,dx,dy).g;
+ let metalTex=textureSampleGrad(metalnessMap,tile,uv,dx,dy).b;
+ let metalness=clamp(metalTex,0.,1.);
  let nl=max(0.,dot(n,L));
  let nv=max(0.001,dot(n,V));
  let H=normalize(V+L);
@@ -320,7 +328,7 @@ fn noise(p:vec2f)->f32{
  let vh=max(0.,dot(V,H));
  let daylight=select(vec3f(1.,.86,.73),vec3f(1.48,.93,.46),F.weather.w==1.);let light=F.sun.w*daylight;
  // GGX/Trowbridge-Reitz microfacet BRDF with Schlick Fresnel and Smith masking.
- let rough=clamp(.82-.78*gloss,.12,.92);
+ let rough=clamp((.82-.78*gloss)*roughTex,.045,.98);
  let alpha=rough*rough;
  let alpha2=alpha*alpha;
  let denom=nh*nh*(alpha2-1.)+1.;
@@ -328,14 +336,20 @@ fn noise(p:vec2f)->f32{
  let k=pow(rough+1.,2.)*.125;
  let gv=nv/(nv*(1.-k)+k);
  let gl=nl/(nl*(1.-k)+k);
- let Fv=vec3f(.04)+vec3f(.96)*pow(1.-vh,5.);
+ let F0=mix(vec3f(.04),base,metalness);
+ let Fv=F0+(vec3f(1.)-F0)*pow(1.-vh,5.);
  let specular=distribution*gv*gl*Fv/max(4.*nv*max(nl,.001),.001);
  let fres=pow(1.-clamp(nv,0.,1.),4.);
  if(F.weather.w==2. && kind==5){base*=vec3f(1.46,.84,.56);}
  if(F.weather.w==3. && kind==6){base*=vec3f(.65,1.15,.72);}
- let diffuseColor=base*(vec3f(1.)-Fv);
- var col=base*ambient+(diffuseColor*.3183099*nl+trans)*light*sh;
- col+=specular*nl*light*sh+gloss*.12*fres*vec3f(.68,.8,.96)+emit;
+ let diffuseColor=base*(1.-metalness)*(vec3f(1.)-Fv);
+ // Analytic sky/ground environment fill approximates diffuse IBL without a cube-map dependency.
+ let hemi=mix(vec3f(.105,.135,.18),vec3f(.34,.39,.46),clamp(n.y*.5+.5,0.,1.));
+ let ambient=hemi*(1.-.18*rain)*(1.-.12*snow);
+ let R=reflect(-V,n);
+ let env=mix(vec3f(.075,.105,.15),vec3f(.39,.48,.59),clamp(R.y*.5+.5,0.,1.));
+ var col=base*ambient*(1.-metalness)+diffuseColor*.3183099*nl*light*sh;
+ col+=specular*nl*light*sh+env*Fv*(.035+.12*(1.-rough)) + gloss*.08*fres*vec3f(.68,.8,.96)+emit;
  if(kind==4){col+=vec3f(.09,.095,.10)*fres;}
  if(F.weather.w==1.){col+=vec3f(1.,.62,.27)*pow(max(0.,dot(-V,L)),12.)*.14*sh;}
  let mist=1.-exp(-pow(d*F.mist.w,2.));
