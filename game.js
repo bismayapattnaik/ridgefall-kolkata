@@ -119,8 +119,11 @@ const skyFill=new T.HemisphereLight(city?0xd4e4ff:0xf2f5ff,city?0xa2938c:0xe3cbb
 scene.add(skyFill);
 const sun=new T.DirectionalLight(city?0xffebd3:0xffdfad,4.21);
 const solar=city?vec(.17,.42,-.89).normalize():vec(.19,.33,-.94).normalize();
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(graphicsProfile.shadowMapSize,graphicsProfile.shadowMapSize);
+const shadowInterval=graphicsProfile.key==='ultra'?1:graphicsProfile.key==='high'?2:graphicsProfile.key==='medium'?3:0;
+renderer.shadowMap.enabled=!gpu&&shadowInterval>0;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+scene.add(sun,sun.target);sun.castShadow=!!gpu||shadowInterval>0;sun.shadow.mapSize.set(graphicsProfile.shadowMapSize,graphicsProfile.shadowMapSize);
+let shadowTick=0;
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:22,bottom:-22,near:2,far:136});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00036;sun.shadow.normalBias=.023; if(city){Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14});sun.shadow.camera.updateProjectionMatrix()}
 const skytex=new T.TextureLoader().load(typeof scans!=='undefined'?scans['kiara.jpg']:'assets/kiara.jpg',texture=>{
  if(!gpu){
@@ -779,9 +782,9 @@ scene.traverse(m=>{
  }
 });
 const grade=new T.Scene(),screenCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const film=new T.WebGLRenderTarget(16,16,{depthBuffer:true,samples:renderer.capabilities?.isWebGL2?2:0});
+const film=new T.WebGLRenderTarget(16,16,{depthBuffer:true,samples:graphicsProfile.key==='low'?0:renderer.capabilities?.isWebGL2?2:0});
 const uniforms={texel:{value:film.texture},strength:{value:0},light:{value:new T.Vector2()},dimensions:{value:new T.Vector2()}};
-const canBlur=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+const canBlur=graphicsProfile.key!=='low'&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
 const finalPass=new T.ShaderMaterial({
  uniforms,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -825,6 +828,7 @@ function expose(width,height,i,p,menu){
  const ratio=renderer.getPixelRatio(),w=floor(width*ratio),h=floor(height*ratio);
  if(film.width!==w||film.height!==h)film.setSize(w,h);
  const sunUV=orb.position.clone().project(cam);
+ if(renderer.shadowMap.enabled&&++shadowTick%shadowInterval===0)renderer.shadowMap.needsUpdate=true;
  uniforms.light.value.set(sunUV.x*.5+.5,sunUV.y*.5+.5);uniforms.dimensions.value.set(w,h);
  uniforms.strength.value=canBlur&&!menu?cap((p.v-7)*(city?.0046:.0024),0,.075):0;
  renderer.setRenderTarget(film);renderer.render(scene,cam);
