@@ -301,13 +301,22 @@ fn shade(p:vec3f,n:vec3f)->f32{
  var result=0.;
  let ndl=max(dot(normalize(n),normalize(F.sun.xyz)),0.);
  let bias=.00018+.00042*(1.-ndl);
- for(var y=-1;y<=1;y++){
-  for(var x=-1;x<=1;x++){
-   let offset=vec2f(f32(x),f32(y))*.00054;
-   result+=textureSampleCompareLevel(occluders,compare,uv+offset,q.z-bias);
-  }
+ // Rotated Poisson taps soften foliage and prop shadows without the square
+ // footprint of a fixed 3x3 kernel. The rotation changes over the ground so
+ // the sample pattern does not repeat as a visible grid.
+ let taps=array<vec2f,12>(
+  vec2f(-.326,-.406),vec2f(-.840,-.074),vec2f(-.696,.457),
+  vec2f(-.203,.621),vec2f(.962,-.195),vec2f(.473,-.480),
+  vec2f(.519,.767),vec2f(.185,-.893),vec2f(.507,.064),
+  vec2f(-.321,.893),vec2f(-.791,.190),vec2f(.821,.452));
+ let angle=noise(p.xz*vec2f(.71,.93))*6.2831853;
+ let cs=cos(angle);let sn=sin(angle);
+ for(var i=0;i<12;i++){
+  let tap=taps[i];
+  let offset=vec2f(tap.x*cs-tap.y*sn,tap.x*sn+tap.y*cs)*.00078;
+  result+=textureSampleCompareLevel(occluders,compare,uv+offset,q.z-bias);
  }
- return mix(result/9.,1.,smoothstep(.83,1.,edge));
+ return mix(result/12.,1.,smoothstep(.83,1.,edge));
 }
 fn envUV(v:vec3f)->vec2f{
  let d=normalize(v);
