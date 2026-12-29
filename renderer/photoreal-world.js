@@ -4,14 +4,14 @@ export function addPhotorealWorld({T,scene,position,zone,quality={}}){
   if(zone!==1&&zone!==3)return {trees:0,clusters:0};
   const mobile=matchMedia('(pointer:coarse)').matches;
   const tier=quality.key||'high';
-  const spacing=tier==='low'?34:tier==='medium'?27:21;
+  const spacing=mobile?(tier==='low'?62:tier==='medium'?38:30):(tier==='low'?48:tier==='medium'?30:24);
   const broadleaf=zone===1;
-  const count=tier==='low'?4:tier==='medium'?6:8;
+  const count=mobile?(tier==='low'?2:4):(tier==='low'?3:tier==='medium'?4:7);
   let seed=9137+zone*173;
   const rand=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
   const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
   const helper=new T.Object3D();
-  const sphere=new T.SphereGeometry(1,18,14);
+  const sphere=new T.SphereGeometry(1,tier==='low'?10:14,tier==='low'?7:10);
   const trunkGeo=new T.CylinderGeometry(.78,1,1,10,2);
   const branchGeo=new T.CylinderGeometry(.52,1,1,7,1);
   const leafCanvas=document.createElement('canvas');
@@ -75,18 +75,18 @@ export function addPhotorealWorld({T,scene,position,zone,quality={}}){
       helper.position.copy(base).add(vec(0,h*.49,0));helper.rotation.set(0,rand()*Math.PI*2,0);
       helper.scale.set(radius*1.55,h,radius*1.55);helper.updateMatrix();trunks.push(helper.matrix.clone());
       const crown=base.clone().add(vec((rand()-.5)*.8,h*(broadleaf?.73:.91),0));
-      const levels=broadleaf?3:7;
+      const levels=broadleaf?(tier==='low'?2:3):(tier==='low'?4:tier==='medium'?5:6);
       for(let level=0;level<levels;level++){
         const t=(level+1)/(levels+1);
         const ringRadius=broadleaf?h*(.18+rand()*.13):h*(.27*(1-t)+.035);
         const y=h*(broadleaf?.48+t*.31:.34+t*.58);
-        const limbs=broadleaf?3+Math.floor(rand()*3):5;
+        const limbs=broadleaf?3+Math.floor(rand()*(tier==='high'?2:1)):(tier==='low'?3:4);
         for(let limb=0;limb<limbs;limb++){
           const angle=limb/limbs*Math.PI*2+rand()*.42;
           const start=base.clone().add(vec(0,y-h*.11,0));
           const end=base.clone().add(vec(Math.cos(angle)*ringRadius,y+h*(broadleaf?.12:.025),Math.sin(angle)*ringRadius));
           addBranch(start,end,radius*(broadleaf?.42:.28));
-          const leafCount=broadleaf?2:1;
+          const leafCount=1;
           for(let q=0;q<leafCount;q++){
             const at=start.clone().lerp(end,.58+q*.28).add(vec(0,h*(broadleaf?.035:.02),0));
             const size=broadleaf?.95+rand()*.85:1.2+rand()*1.15;
@@ -97,14 +97,14 @@ export function addPhotorealWorld({T,scene,position,zone,quality={}}){
         }
       }
       if(broadleaf){
-        for(let q=0;q<10;q++){
+        for(let q=0;q<(tier==='low'?5:8);q++){
           const a=rand()*Math.PI*2,rad=h*(.12+rand()*.2);
           const at=crown.clone().add(vec(Math.cos(a)*rad,(rand()-.5)*h*.13,Math.sin(a)*rad));
           const size=1.45+rand()*1.65,idx=Math.floor(rand()*leafMats.length);
           addLeaf(idx,at,[size*1.22,size*.86,size*1.15],[rand()*.5,rand()*Math.PI,rand()*.4]);
         }
       }else{
-        for(let q=0;q<5;q++){
+        for(let q=0;q<(tier==='low'?2:4);q++){
           const a=rand()*Math.PI*2,rad=h*(.045+rand()*.085);
           const at=crown.clone().add(vec(Math.cos(a)*rad,(rand()-.5)*h*.08,Math.sin(a)*rad));
           const size=1.8+rand()*1.5,idx=Math.floor(rand()*leafMats.length);
