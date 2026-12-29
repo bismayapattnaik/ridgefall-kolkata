@@ -301,13 +301,22 @@ fn shade(p:vec3f,n:vec3f)->f32{
  var result=0.;
  let ndl=max(dot(normalize(n),normalize(F.sun.xyz)),0.);
  let bias=.00018+.00042*(1.-ndl);
- for(var y=-1;y<=1;y++){
-  for(var x=-1;x<=1;x++){
-   let offset=vec2f(f32(x),f32(y))*.00054;
-   result+=textureSampleCompareLevel(occluders,compare,uv+offset,q.z-bias);
-  }
+ // Rotated Poisson taps soften foliage and prop shadows without the square
+ // footprint of a fixed 3x3 kernel. The rotation changes over the ground so
+ // the sample pattern does not repeat as a visible grid.
+ let taps=array<vec2f,12>(
+  vec2f(-.326,-.406),vec2f(-.840,-.074),vec2f(-.696,.457),
+  vec2f(-.203,.621),vec2f(.962,-.195),vec2f(.473,-.480),
+  vec2f(.519,.767),vec2f(.185,-.893),vec2f(.507,.064),
+  vec2f(-.321,.893),vec2f(-.791,.190),vec2f(.821,.452));
+ let angle=noise(p.xz*vec2f(.71,.93))*6.2831853;
+ let cs=cos(angle);let sn=sin(angle);
+ for(var i=0;i<12;i++){
+  let tap=taps[i];
+  let offset=vec2f(tap.x*cs-tap.y*sn,tap.x*sn+tap.y*cs)*.00078;
+  result+=textureSampleCompareLevel(occluders,compare,uv+offset,q.z-bias);
  }
- return mix(result/9.,1.,smoothstep(.83,1.,edge));
+ return mix(result/12.,1.,smoothstep(.83,1.,edge));
 }
 fn envUV(v:vec3f)->vec2f{
  let d=normalize(v);
@@ -427,8 +436,21 @@ fn valueNoise(p:vec2f)->f32{
  let irradiance=textureSampleLevel(envMap,envSampler,envUV(n),5.).rgb;
  let reflected=textureSampleLevel(envMap,envSampler,envUV(R),rough*8.).rgb;
  let ambient=irradiance*(1.-.18*rain)*(1.-.12*snow);
- var col=base*ambient*(1.-metalness)+diffuseColor*.3183099*nl*light*sh;
- col+=specular*nl*light*sh+reflected*Fv*(.10+.22*(1.-rough)) + gloss*.08*fres*vec3f(.68,.8,.96)+emit;
+ // Thin foliage transmits warm sunlight through the leaf instead of
+ // shading like opaque plastic; this is especially visible against the sun.
+ let leafTransmission=base*vec3f(.98,1.12,.55)*trans*light*sh*.24;
+ var col=base*ambient*(1.-metalness)+diffuseColor*.3183099*nl*light*sh+leafTransmission;
+ // Split-sum GGX environment BRDF (Epic/Filament approximation). The
+ // roughness-prefiltered panorama supplies radiance; this fit supplies the
+ // view-dependent Fresnel/visibility term instead of a hand-tuned reflection.
+ let brdf=rough*vec4f(-1.,-.0275,-.572,.022)+vec4f(1.,.0425,1.04,-.04);
+ let a004=min(brdf.x*brdf.x,exp2(-9.28*nv))*brdf.x+brdf.y;
+ let envAB=vec2f(-1.04,1.04)*a004+brdf.zw;
+ let envSpecular=reflected*(F0*envAB.x+vec3f(envAB.y));
+ let coatFresnel=.04+.96*pow(1.-nv,5.);
+ let coatEnv=textureSampleLevel(envMap,envSampler,envUV(R),1.25).rgb;
+ let wetCoat=coatEnv*coatFresnel*wetRoad*.24;
+ col+=specular*nl*light*sh+envSpecular+wetCoat + gloss*.08*fres*vec3f(.68,.8,.96)+emit;
  if(kind==4){col+=vec3f(.09,.095,.10)*fres;}
  if(F.weather.w==1.){col+=vec3f(1.,.62,.27)*pow(max(0.,dot(-V,L)),12.)*.14*sh;}
  // Height-aware aerial perspective: distant objects fade toward the lit
@@ -497,12 +519,19 @@ fn noise(p:vec2f)->f32{
    let sz=mix(vec2f(65.,4.),vec2f(24.),snow);
    c+=vec3f(.83,.92,1.)*max(F.weather.x,snow)*max(0.,1.-length(d*sz))*.77;
  }
- // ACES fitted filmic tonemapping preserves highlight detail in bright snow and sun glints.
- c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3f(0.),vec3f(1.));
- // A restrained lens vignette and time-varying fine grain add photographic
- // texture without obscuring the racing line or HUD.
+ // Low Sun's fitted ACES transform: a wide-gamut input matrix, rational
+ // shoulder/toe curve, and output matrix retain warm highlight colour.
+ let m1=mat3x3f(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);
+ let m2=mat3x3f(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
+ let wide=m1*(c*1.06);
+ let mapped=(wide*(wide+.0245786)-.000090537)/(wide*(.983729*wide+.4329510)+.238081);
+ c=clamp(m2*mapped,vec3f(0.),vec3f(1.));
+ // Match the reference's sRGB transfer curve rather than a generic gamma.
+ // A restrained lens vignette and fine grain preserve texture without
+ // obscuring the racing line or HUD.
  let vignette=1.-.105*smoothstep(.22,.86,length(ray*vec2f(F.screen.x/F.screen.y,1.)));
  let grain=(noise(p.xy+vec2f(F.eye.w*37.,F.eye.w*19.))-.5)*.012;
  c=max(c*vignette+grain,vec3f(0.));
- return vec4f(pow(c,vec3f(.4545)),1.);
+ let srgb=select(1.055*pow(c,vec3f(1./2.4))-.055,c*12.92,c<vec3f(.0031308));
+ return vec4f(srgb,1.);
 }`;
