@@ -243,16 +243,21 @@ if(!city){
   normalScale:new T.Vector2(.34,.34),roughness:.98,metalness:0,side:T.DoubleSide
  });
  function roadsideTerrain(side){
-  const stations=Math.ceil((distance+220)/7),cross=[5.72,6.15,6.9,8.2,10.4,13.8,18.5,24.5,32];
+  // Denser near-field terrain keeps rock silhouettes and road shoulders
+  // from collapsing into broad triangles at the high/ultra render tiers.
+  const terrainStep=graphicsProfile.key==='ultra'?3.5:graphicsProfile.key==='high'?4.5:7;
+  const stations=Math.ceil((distance+220)/terrainStep);
+  const cross=[5.72,5.95,6.15,6.5,6.9,7.4,8.2,9.2,10.4,11.8,13.8,16,18.5,21.5,24.5,28,32];
   const vertices=[],uv=[],indices=[];
   for(let i=0;i<=stations;i++){
-   const s=-40+i*7;
+   const s=-40+i*terrainStep;
    for(let j=0;j<cross.length;j++){
     const t=j/(cross.length-1),u=side*cross[j];
     const broad=sin(s*.017+side*1.7)*.58+sin(s*.0063+side)*1.05;
     const ridge=sin(s*.041+t*7.4+side)*(.12+t*.52)+cos(s*.093-t*5.2)*(.045+t*.17);
+    const micro=sin(s*.17+t*11.7+side*3)*(.045+t*.095)+cos(s*.31-t*8.2+side)*(.018+t*.055);
     const berm=Math.sin(t*PI)*(.24+zone*.08);
-    const height=-.42+broad*(.2+t*.72)+ridge+berm;
+    const height=-.42+broad*(.2+t*.72)+ridge+micro+berm;
     const p=position(s,u,height);
     vertices.push(p.x,p.y,p.z);uv.push(s/19,t*5.5);
     if(i&&j){
