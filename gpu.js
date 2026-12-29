@@ -249,11 +249,15 @@ fn shade(p:vec3f,n:vec3f)->f32{
  let edge=max(abs(q.x),abs(q.y));
  if(edge>=1. || q.z>1. || q.z<0.){return 1.;}
  var result=0.;
- for(var i=0;i<4;i++){
-  let u=vec2f(f32(i&1),f32(i>>1))-.5;
-  result+=textureSampleCompareLevel(occluders,compare,uv+u*.00081,q.z-.00037);
+ let ndl=max(dot(normalize(n),normalize(F.sun.xyz)),0.);
+ let bias=.00018+.00042*(1.-ndl);
+ for(var y=-1;y<=1;y++){
+  for(var x=-1;x<=1;x++){
+   let offset=vec2f(f32(x),f32(y))*.00054;
+   result+=textureSampleCompareLevel(occluders,compare,uv+offset,q.z-bias);
+  }
  }
- return mix(result*.25,1.,smoothstep(.83,1.,edge));
+ return mix(result/9.,1.,smoothstep(.83,1.,edge));
 }
 fn noise(p:vec2f)->f32{
  let q=fract(vec3f(p.xyx)*.1031);
