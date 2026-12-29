@@ -202,7 +202,8 @@ jobs:
             process.exit(1);
           }
           const selectedRenderer = [...renderers][0];
-          if (/^WEBGL/i.test(selectedRenderer)) {\n            console.warn('WebGPU is unavailable in this hosted Chromium/Vulkan runner; verified the WebGL fallback and gameplay on all four courses. This is not evidence of native WebGPU support.');
+          if (/^WEBGL/i.test(selectedRenderer)) {
+            console.warn('WebGPU is unavailable in this hosted Chromium/Vulkan runner; verified the WebGL fallback and gameplay on all four courses. This is not evidence of native WebGPU support.');
           } else {
             console.log('Native WebGPU renderer and Solo vs Bot verified on all four courses.');
           }
