@@ -135,7 +135,7 @@ if(city){
     #include <opaque_fragment>`)
  }
 }
-roadmat.shininess=15;roadmat.specular.setHex(0x72706a);
+// MeshStandardMaterial uses roughness/metalness; MeshPhongMaterial specular APIs do not exist here.\nroadmat.roughness=.84;roadmat.metalness=.015;
 // Layer the headlands between the moving camera and the distant photograph.
 if(!city){
 for(let j=0;j<3;j++){
@@ -397,7 +397,7 @@ function atmosphere(t,p){
  shower.visible=cover>.01;shower.material.size=.034+snow*.054;shower.material.opacity=cover*.83;
  sun.intensity=(city?4.56:3.5)-2.9*cover;sky.material.color.setScalar(1-.58*cover);skyFill.intensity=1.45-.35*rain;
  scene.fog.color.set(city?0xbac4d3:0xf5d5b0).lerp(new T.Color(0x8d9aab),rain).lerp(new T.Color(0xe1e8f3),snow);
- scene.fog.density=(city?.0069:.0037)+snow*.013+rain*.007;roadmat.shininess=(city?9:22)+rain*45;roadmat.specular.setScalar((city?.43:.15)+rain*.45);
+ scene.fog.density=(city?.0069:.0037)+snow*.013+rain*.007;roadmat.roughness=city?.88:.82;roadmat.roughness=Math.max(.42,roadmat.roughness-rain*.28);roadmat.metalness=.015;
  if(shower.visible){
  for(let i=0;i<850;i++){
  const z=36*((i*.754877666)%1)-6;
