@@ -51,6 +51,18 @@ function obj(parent,g,c,a,b,d,w,h,l){
 }
 const cube=(p,...a)=>obj(p,box,...a),sphere=(p,...a)=>obj(p,ball,...a);
 function tex(w,h,fn){let c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=graphicsProfile.anisotropy;return t}
+function roughnessTexture(seed,base,variation){
+ const t=tex(128,128,(c,w,h)=>{
+  const pixels=c.createImageData(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const wave=Math.sin((x+seed)*.31)*Math.cos((y-seed)*.27)+Math.sin((x+y+seed)*.11)*.5;
+   const value=Math.max(0,Math.min(255,base+wave*variation));
+   const i=(y*w+x)*4;pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=value;pixels.data[i+3]=255;
+  }
+  c.putImageData(pixels,0,0)
+ });
+ t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;return t
+}
 scene.fog=new T.FogExp2(0xe4cba7,.0037);
 const bounce=new T.DirectionalLight(0xffe7cb,.64);bounce.position.set(-2,3,1);if(city){bounce.color.setHex(0xc3d5ef);bounce.intensity=.27}scene.add(bounce);
 const skyFill=new T.HemisphereLight(city?0xd4e4ff:0xf2f5ff,city?0xa2938c:0xe3cbb2,1.69);
@@ -104,7 +116,10 @@ function scanned(name,repeat,shade){
   if(m==='Diffuse')t.colorSpace=T.SRGBColorSpace;
   t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.setScalar(repeat);t.anisotropy=4;return t
  }
- return new T.MeshStandardMaterial({map:load('Diffuse'),normalMap:load('nor_gl'),color:shade,normalScale:new T.Vector2(.63,.63),roughness:.86,metalness:.015,side:T.DoubleSide})
+ const material=new T.MeshStandardMaterial({map:load('Diffuse'),normalMap:load('nor_gl'),color:shade,normalScale:new T.Vector2(.63,.63),roughness:.86,metalness:.015,side:T.DoubleSide});
+ const seed=[...name].reduce((n,ch)=>n+ch.charCodeAt(0),0);
+ material.roughnessMap=roughnessTexture(seed,name.includes('asphalt')?214:232,name.includes('asphalt')?27:17);
+ return material
 }
 const roadmat=scanned('asphalt_02',2,0xaaa8a5),cliffMat=scanned('rock_face_03',1,0xffd5ae),grit=scanned('aerial_rocks_02',1,0xffdcaa);
 if(city){
