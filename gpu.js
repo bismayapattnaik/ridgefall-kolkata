@@ -303,10 +303,16 @@ fn noise(p:vec2f)->f32{
  var gloss=obj.extra.w;
  var trans=0.;
  if(kind==1){
-   let sky=mix(base,vec3f(.75,.8,.88),smoothstep(.72,1.,1.-abs(V.y))*.62);
+   // Preserve the course panorama, then add a restrained atmospheric scattering
+   // layer so the skyline and distant terrain sit in the same light as the road.
+   let horizon=pow(clamp(1.-abs(V.y),0.,1.),3.2);
+   let warm=select(vec3f(.78,.83,.91),vec3f(1.,.78,.55),F.weather.w==1.);
+   let sky=mix(base,base*warm+horizon*vec3f(.105,.082,.061),.19+horizon*.31);
    let disc=max(dot(-V,L),0.);
-   let flare=vec3f(1.,.73,.49)*(pow(disc,14.)*.72+pow(disc,45.)*1.4+pow(disc,700.)*3.+smoothstep(.9997,.9999,disc)*10.);
-   return vec4f((sky+flare)*F.weather.z,1.);
+   let halo=pow(disc,9.)*.11+pow(disc,24.)*.27+pow(disc,88.)*.62;
+   let flare=vec3f(1.,.77,.54)*(halo+pow(disc,700.)*4.+smoothstep(.9997,.9999,disc)*10.);
+   let haze=horizon*vec3f(.095,.105,.12)*(1.-F.weather.z);
+   return vec4f((sky+flare+haze)*F.weather.z,1.);
  }
  if(kind==2){
    let ripple=vec2f(sin(o.p.x*.73+F.eye.w)*cos(o.p.z*.21+F.eye.w),sin(o.p.z*.7+F.eye.w));
@@ -377,8 +383,14 @@ fn noise(p:vec2f)->f32{
  col+=specular*nl*light*sh+reflected*Fv*(.10+.22*(1.-rough)) + gloss*.08*fres*vec3f(.68,.8,.96)+emit;
  if(kind==4){col+=vec3f(.09,.095,.10)*fres;}
  if(F.weather.w==1.){col+=vec3f(1.,.62,.27)*pow(max(0.,dot(-V,L)),12.)*.14*sh;}
- let mist=1.-exp(-pow(d*F.mist.w,2.));
- col=mix(col,F.mist.rgb,mist);
+ // Height-aware aerial perspective: distant objects fade toward the lit
+ // horizon instead of disappearing into a flat, uniform fog colour.
+ let horizonLift=pow(clamp(1.-abs(V.y),0.,1.),2.);
+ let mist=1.-exp(-pow(d*F.mist.w,2.)*(.82+.24*horizonLift));
+ let sunScatter=pow(max(dot(V,-L),0.),5.)*mist*.075;
+ let hazeColour=mix(F.mist.rgb,F.mist.rgb*vec3f(1.12,1.045,.91),horizonLift*.42);
+ col=mix(col,hazeColour,mist);
+ col+=sunScatter*vec3f(1.,.73,.48);
  return vec4f(col,obj.tint.a*tex.a);
 }`;
 const gradeShader=`struct Frame {
@@ -439,5 +451,10 @@ fn noise(p:vec2f)->f32{
  }
  // ACES fitted filmic tonemapping preserves highlight detail in bright snow and sun glints.
  c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3f(0.),vec3f(1.));
- return vec4f(pow(max(c,vec3f(0.)),vec3f(.4545)),1.);
+ // A restrained lens vignette and time-varying fine grain add photographic
+ // texture without obscuring the racing line or HUD.
+ let vignette=1.-.105*smoothstep(.22,.86,length(ray*vec2f(F.screen.x/F.screen.y,1.)));
+ let grain=(noise(p.xy+vec2f(F.eye.w*37.,F.eye.w*19.))-.5)*.012;
+ c=max(c*vignette+grain,vec3f(0.));
+ return vec4f(pow(c,vec3f(.4545)),1.);
 }`;
