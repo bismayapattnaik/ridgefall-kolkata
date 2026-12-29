@@ -135,7 +135,7 @@ export async function startGPU(canvas,quality={}){
   screenSun.copy(cam.position).addScaledVector(L,80).project(cam);
   f32.set(VP.elements);f32.set(lightVP.elements,16);
   f32.set([...cam.position.toArray(),env.time,...L.toArray(),sun.intensity/3.14,...scene.fog.color.toArray(),scene.fog.density],32);
-  f32.set([env.rain,env.snow,1-env.rain*.85-env.snow*.63,env.zone,w,h,env.blur,0,.5+screenSun.x*.5,.5-screenSun.y*.5,0,0],44);
+  f32.set([env.rain,env.snow,1-env.rain*.85-env.snow*.63,env.zone,w,h,env.blur,quality.scale||1,.5+screenSun.x*.5,.5-screenSun.y*.5,0,0],44);
   queue.writeBuffer(frames,0,f32);
   maps(refs.atlas);
   const cmds=[],trans=[];
@@ -386,16 +386,18 @@ fn noise(p:vec2f)->f32{
  let z=sampleZ(p.xy);
  let blur=ray*F.screen.z*smoothstep(.13,.55,length(ray*vec2f(1.,.64)))*smoothstep(2.,5.,z);
  let beam=F.beam.xy-uv;
- var light=vec3f(0.);var c=vec3f(0.);var ao=0.;
+ var light=vec3f(0.);var c=vec3f(0.);var ao=0.;var samples=0.;
+ let taps=i32(clamp(round(3.+5.*clamp(F.screen.w,0.,1.)),3.,8.));
  for(var j=0;j<8;j++){
-   let i=f32(j);let a=i*2.39996;
+   if(j>=taps){continue;}
+   let i=f32(j);samples+=1.;let a=i*2.39996;
    let dist=clamp(.14*F.screen.y/z,2.,15.)*(.23+.11*i);
    let h=z-sampleZ(p.xy+vec2f(sin(a),cos(a))*dist);
    ao+=smoothstep(.025,.17,h)*(1.-smoothstep(.22,1.1,h));
    c+=textureSampleLevel(image,s,uv-blur*(i/7.-.28),0.).rgb;
    light+=max(vec3f(0.),textureSampleLevel(image,s,uv+beam*.028*i,0.).rgb-.84);
  }
- c*=.125*(1.-.076*ao);
+ c/=max(samples,1.);c*=1.-.076*ao/max(samples/8.,.375);
  // Resolve high-contrast boundaries in the slow centre of the frame.
  let pixel=vec2f(.67)/F.screen.xy;
  let side=textureSampleLevel(image,s,uv+pixel,0.).rgb+textureSampleLevel(image,s,uv-pixel,0.).rgb+
