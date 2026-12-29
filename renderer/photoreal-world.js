@@ -51,7 +51,8 @@ export function addPhotorealWorld({T,scene,position,zone,quality={}}){
   barkMap.wrapS=barkMap.wrapT=T.RepeatWrapping;barkMap.repeat.set(1,2);
   barkMap.anisotropy=quality.anisotropy||8;
   const barkMat=new T.MeshStandardMaterial({map:barkMap,color:0xb5a18b,roughness:.96,metalness:0});
-  const trunks=[],branches=[],canopies=leafMats.map(()=>[]),leafCards=leafMats.map(()=>[]);\n  const leafCardGeo=new T.PlaneGeometry(1,1);
+  const trunks=[],branches=[],canopies=leafMats.map(()=>[]),leafCards=leafMats.map(()=>[]);
+  const leafCardGeo=new T.PlaneGeometry(1,1);
   const treeStations=Math.ceil(1500/spacing);
   const total=Math.min(treeStations,Math.ceil((1500+100)/spacing));
   const addBranch=(a,b,r)=>{
@@ -64,6 +65,16 @@ export function addPhotorealWorld({T,scene,position,zone,quality={}}){
     helper.position.copy(at);helper.rotation.set(rotation[0],rotation[1],rotation[2]);
     helper.scale.set(scale[0],scale[1],scale[2]);helper.updateMatrix();
     canopies[idx].push(helper.matrix.clone());
+    // Crossed alpha-tested cards fill gaps between rounded leaf clusters.
+    // Their varied orientation catches direct sun and avoids smooth crowns.
+    const cardCount=broadleaf?4:3;
+    for(let card=0;card<cardCount;card++){
+      helper.position.copy(at).add(vec((rand()-.5)*scale[0]*.72,(rand()-.5)*scale[1]*.5,(rand()-.5)*scale[2]*.72));
+      helper.rotation.set(rotation[0]+(rand()-.5)*.9,rotation[1]+card*Math.PI*.5+(rand()-.5)*.65,rotation[2]+(rand()-.5)*.8);
+      const spread=.58+rand()*.72;
+      helper.scale.set(scale[0]*spread,scale[1]*(.72+rand()*.58),1);
+      helper.updateMatrix();leafCards[idx].push(helper.matrix.clone());
+    }
   };
   for(let i=0;i<total;i++){
     const s=-34+i*spacing+(rand()-.5)*spacing*.38;
@@ -86,7 +97,7 @@ export function addPhotorealWorld({T,scene,position,zone,quality={}}){
           const start=base.clone().add(vec(0,y-h*.11,0));
           const end=base.clone().add(vec(Math.cos(angle)*ringRadius,y+h*(broadleaf?.12:.025),Math.sin(angle)*ringRadius));
           addBranch(start,end,radius*(broadleaf?.42:.28));
-          const leafCount=broadleaf?2:2;
+          const leafCount=2;
           for(let q=0;q<leafCount;q++){
             const at=start.clone().lerp(end,.58+q*.28).add(vec(0,h*(broadleaf?.035:.02),0));
             const size=broadleaf?.95+rand()*.85:1.2+rand()*1.15;
@@ -122,7 +133,8 @@ export function addPhotorealWorld({T,scene,position,zone,quality={}}){
   }
   addInstances(trunkGeo,barkMat,trunks);
   addInstances(branchGeo,barkMat,branches);
-  canopies.forEach((matrices,i)=>addInstances(sphere,leafMats[i],matrices));\n  leafCards.forEach((matrices,i)=>addInstances(leafCardGeo,leafMats[i],matrices));
+  canopies.forEach((matrices,i)=>addInstances(sphere,leafMats[i],matrices));
+  leafCards.forEach((matrices,i)=>addInstances(leafCardGeo,leafMats[i],matrices));
   // Low fern and scrub clusters visually bridge the gaps between trunks.
   const scrubGeo=new T.IcosahedronGeometry(1,2);
   const scrubMats=leafColors.slice(0,3).map(color=>new T.MeshStandardMaterial({color,roughness:1}));
