@@ -168,7 +168,8 @@ jobs:
               await page.goto('http://127.0.0.1:4174/?map=' + map + '&quality=high', { waitUntil: 'domcontentloaded' });
               await page.waitForFunction(() => document.body.classList.contains('interactive'), null, { timeout: 45000 });
               const renderer = await page.locator('#graphics').innerText();
-              if (!/^(WEBGPU|WEBGL)\\s*·\\s*HIGH$/i.test(renderer.trim())) failures.push('map ' + map + ': unrecognised renderer status: ' + renderer);\n              renderers.add(renderer.trim());
+              if (!/^(WEBGPU|WEBGL)\s*·\s*HIGH$/i.test(renderer.trim())) failures.push('map ' + map + ': unrecognised renderer status: ' + renderer);
+              renderers.add(renderer.trim());
               if (await page.locator('#startup-error').count()) {
                 failures.push('map ' + map + ': ' + await page.locator('#startup-error').innerText());
               }
@@ -196,7 +197,15 @@ jobs:
             console.error(failures.join('\\n'));
             process.exit(1);
           }
-          if (renderers.size !== 1) {\n            console.error('Renderer selection changed between courses: ' + [...renderers].join(', '));\n            process.exit(1);\n          }\n          const selectedRenderer = [...renderers][0];\n          if (/^WEBGL/i.test(selectedRenderer)) {\n            console.warn('WebGPU is unavailable in this hosted Chromium/Vulkan runner; verified the WebGL fallback and gameplay on all four courses. This is not evidence of native WebGPU support.');\n          } else {\n            console.log('Native WebGPU renderer and Solo vs Bot verified on all four courses.');\n          }
+          if (renderers.size !== 1) {
+            console.error('Renderer selection changed between courses: ' + [...renderers].join(', '));
+            process.exit(1);
+          }
+          const selectedRenderer = [...renderers][0];
+          if (/^WEBGL/i.test(selectedRenderer)) {\n            console.warn('WebGPU is unavailable in this hosted Chromium/Vulkan runner; verified the WebGL fallback and gameplay on all four courses. This is not evidence of native WebGPU support.');
+          } else {
+            console.log('Native WebGPU renderer and Solo vs Bot verified on all four courses.');
+          }
           NODE
       - name: Upload WebGPU screenshots
         if: always()
