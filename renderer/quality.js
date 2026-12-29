@@ -1,8 +1,8 @@
 const PRESETS = {
-  low:    { label: 'Low',    scale: 0.68, maxPixelRatio: 1.0 },
-  medium: { label: 'Balanced', scale: 0.82, maxPixelRatio: 1.15 },
-  high:   { label: 'High',   scale: 1.0,  maxPixelRatio: 1.25 },
-  ultra:  { label: 'Ultra', scale: 1.12, maxPixelRatio: 1.5 }
+  low:    { label: 'Low',    scale: 0.68, maxPixelRatio: 1.0, shadowMapSize: 768, anisotropy: 2 },
+  medium: { label: 'Balanced', scale: 0.82, maxPixelRatio: 1.15, shadowMapSize: 1024, anisotropy: 4 },
+  high:   { label: 'High',   scale: 1.0,  maxPixelRatio: 1.25, shadowMapSize: 1536, anisotropy: 8 },
+  ultra:  { label: 'Ultra', scale: 1.12, maxPixelRatio: 1.5, shadowMapSize: 2048, anisotropy: 16 }
 };
 
 function autoPreset() {
