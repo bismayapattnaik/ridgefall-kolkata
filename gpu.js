@@ -38,7 +38,8 @@ export async function startGPU(canvas,quality={}){
  const clamp=d.createSampler({minFilter:'linear',magFilter:'linear'});
  const compare=d.createSampler({compare:'less-equal',magFilter:'linear',minFilter:'linear'});
  const tex=(w,h,format)=>d.createTexture({size:[w,h],format,usage:Tex.RENDER_ATTACHMENT|Tex.TEXTURE_BINDING});
- const shadowSize=Math.max(512,Math.min(2048,quality.shadowMapSize||2048));
+ const shadowLimit=d.limits.maxTextureDimension2D||2048;
+ const shadowSize=Math.max(512,Math.min(shadowLimit,quality.shadowMapSize||2048));
  const shadowView=tex(shadowSize,shadowSize,z.format).createView();
  function alloc(size,use){return d.createBuffer({size:Math.max(4,Math.ceil(size/4)*4),usage:use|U.COPY_DST})}
  const frames=alloc(56*4,U.UNIFORM),items=new Float32Array(32*96000),storage=alloc(items.byteLength,U.STORAGE);

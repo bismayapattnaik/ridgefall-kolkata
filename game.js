@@ -1,6 +1,6 @@
 'use strict';
-import {startGPU} from './gpu.js?v=6';
-import {getGraphicsProfile,getRenderPixelRatio} from './renderer/quality.js?v=1';
+import {startGPU} from './gpu.js?v=7';
+import {getGraphicsProfile,getRenderPixelRatio} from './renderer/quality.js?v=2';
 import {Coast,city,zone} from './rules.js?v=4';
 import {crowd} from './walkers.js?v=2';
 import {streets,shops,makeHead} from './town.js?v=2';
@@ -39,9 +39,59 @@ const vec=(...v)=>new T.Vector3(...v),scene=new T.Scene(),renderer=gpu||new T.We
 const red=0xfc492b,mint=0x19ebce,white=0xffefd2,ink=0x191f2e,honey=0xffaf28;
 const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,14,10),pipe=new T.CylinderGeometry(1,1,1,10),leaf=new T.ConeGeometry(1,1,8),rock=new T.DodecahedronGeometry(1);
 const mats=new Map();
+let sharedSurfaceDetail;
+function surfaceDetail(){
+ if(sharedSurfaceDetail)return sharedSurfaceDetail;
+ const size=128,heights=new Float32Array(size*size);
+ const color=tex(size,size,(ctx,w,h)=>{
+  const pixels=ctx.createImageData(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const grain=Math.sin(x*12.9898+y*78.233)*43758.5453;
+   const n=grain-Math.floor(grain);
+   const fleck=Math.sin(x*.41+y*.73)*Math.cos(y*.29-x*.17);
+   const v=Math.max(0,Math.min(255,239+n*13+fleck*3));
+   const i=(y*w+x)*4;
+   pixels.data[i]=v;pixels.data[i+1]=v;pixels.data[i+2]=v;pixels.data[i+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+ });
+ color.wrapS=color.wrapT=T.RepeatWrapping;color.repeat.set(2.4,2.4);
+ const normal=tex(size,size,(ctx,w,h)=>{
+  const pixels=ctx.createImageData(w,h),tau=Math.PI*2;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   heights[y*w+x]=.5+.17*Math.sin(x*tau/16)*Math.cos(y*tau/16)+.075*Math.sin((x+y)*tau/8)+.035*Math.cos((x-y)*tau/4);
+  }
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const dx=heights[y*w+(x+1)%w]-heights[y*w+(x+w-1)%w];
+   const dy=heights[((y+1)%h)*w+x]-heights[((y+h-1)%h)*w+x];
+   let nx=-dx*5,ny=-dy*5,nz=1,len=Math.hypot(nx,ny,nz);nx/=len;ny/=len;nz/=len;
+   const i=(y*w+x)*4;
+   pixels.data[i]=(nx*.5+.5)*255;pixels.data[i+1]=(ny*.5+.5)*255;
+   pixels.data[i+2]=(nz*.5+.5)*255;pixels.data[i+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+ });
+ normal.colorSpace=T.NoColorSpace;normal.wrapS=normal.wrapT=T.RepeatWrapping;normal.repeat.set(2.4,2.4);
+ const roughness=tex(size,size,(ctx,w,h)=>{
+  const pixels=ctx.createImageData(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const n=(Math.sin(x*17.13+y*41.7)*.5+.5),v=198+n*48,i=(y*w+x)*4;
+   pixels.data[i]=255;pixels.data[i+1]=v;pixels.data[i+2]=v;pixels.data[i+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+ });
+ roughness.colorSpace=T.NoColorSpace;roughness.wrapS=roughness.wrapT=T.RepeatWrapping;roughness.repeat.set(2.4,2.4);
+ sharedSurfaceDetail={color,normal,roughness};return sharedSurfaceDetail;
+}
 function mat(c){
  if(c.isMaterial)return c;
- if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c}));
+ if(!mats.has(c)){
+  const detail=surfaceDetail();
+  mats.set(c,new T.MeshStandardMaterial({
+   color:c,map:detail.color,normalMap:detail.normal,roughnessMap:detail.roughness,
+   roughness:.88,metalness:.025,normalScale:new T.Vector2(.11,.11)
+  }));
+ }
  return mats.get(c)
 }
 const bright=c=>new T.MeshBasicMaterial({color:c});
@@ -72,7 +122,17 @@ const solar=city?vec(.17,.42,-.89).normalize():vec(.19,.33,-.94).normalize();
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(graphicsProfile.shadowMapSize,graphicsProfile.shadowMapSize);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:22,bottom:-22,near:2,far:136});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00036;sun.shadow.normalBias=.023; if(city){Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14});sun.shadow.camera.updateProjectionMatrix()}
-const skytex=new T.TextureLoader().load(typeof scans!=='undefined'?scans['kiara.jpg']:'assets/kiara.jpg');skytex.colorSpace=T.SRGBColorSpace;skytex.anisotropy=graphicsProfile.anisotropy;
+const skytex=new T.TextureLoader().load(typeof scans!=='undefined'?scans['kiara.jpg']:'assets/kiara.jpg',texture=>{
+ if(!gpu){
+  try{
+   const environment=texture.clone();environment.mapping=T.EquirectangularReflectionMapping;environment.needsUpdate=true;
+   const pmrem=new T.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
+   scene.environment=pmrem.fromEquirectangular(environment).texture;scene.environmentIntensity=1.05;
+   environment.dispose();pmrem.dispose();
+  }catch(error){console.warn('Environment reflections unavailable:',error)}
+ }
+});
+skytex.colorSpace=T.SRGBColorSpace;skytex.anisotropy=graphicsProfile.anisotropy;
 let sky=new T.Mesh(new T.SphereGeometry(2400,80,44),new T.MeshBasicMaterial({map:skytex,side:T.BackSide,fog:false,depthWrite:false}));sky.rotation.y=.26;sky.renderOrder=-10;scene.add(sky);
 if(city){
  // Fade the panorama's distant mountains into haze at lane level.
@@ -114,7 +174,7 @@ function scanned(name,repeat,shade){
  function load(m){
   const t=new T.TextureLoader().load('assets/'+name+'-'+m+'.jpg');
   if(m==='Diffuse')t.colorSpace=T.SRGBColorSpace;
-  t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.setScalar(repeat);t.anisotropy=4;return t
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.setScalar(repeat);t.anisotropy=graphicsProfile.anisotropy;return t
  }
  const material=new T.MeshStandardMaterial({map:load('Diffuse'),normalMap:load('nor_gl'),color:shade,normalScale:new T.Vector2(.63,.63),roughness:.86,metalness:.015,side:T.DoubleSide});
  const seed=[...name].reduce((n,ch)=>n+ch.charCodeAt(0),0);
