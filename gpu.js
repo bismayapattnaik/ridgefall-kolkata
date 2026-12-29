@@ -154,7 +154,7 @@ export async function startGPU(canvas,quality={}){
     const first=n,mat=o.matrixWorld.elements;
     const detail=m.map?.repeat,em=m.emissive;
     // Convert legacy Phong shininess into a perceptual roughness estimate for GGX.
-    const roughness=m.isMeshPhongMaterial?Math.sqrt(2/((m.shininess||30)+2)):.88;
+    const roughness=m.isMeshPhongMaterial?Math.sqrt(2/((m.shininess||30)+2)):m.isMeshStandardMaterial?Math.max(.045,Math.min(.98,m.roughness??.88)):.88;
     const gloss=Math.max(0,Math.min(1,(.82-Math.max(.12,Math.min(.92,roughness)))/.78));
     const props=[m.color?.r??1,m.color?.g??1,m.color?.b??1,m.opacity,kind,m.alphaTest||0,detail?.x||1,detail?.y||1,em?.r||0,em?.g||0,em?.b||0,gloss];
     for(let j=0;j<count;j++){
