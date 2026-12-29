@@ -230,6 +230,40 @@ ribbon(-16,-7,cliffMat,s=>3+2.9*sin(s*.058),-.4);
 ribbon(-44,-15,cliffMat,s=>8+sin(s*.04)*7,s=>3+2.9*sin(s*.058));
 ribbon(8,30,cliffMat,-.2,-31);ribbon(29,52,0x673d33,-29,-220);
 }
+// Continuous roadside terrain closes the gap between the road ribbons and the
+// larger headlands. The terrain is visual-only and never changes race physics.
+if(!city){
+ const terrainMaterial=new T.MeshStandardMaterial({
+  map:grit.map,color:zone===3?0x777b62:zone===2?0x8b7564:0x9a8975,
+  roughness:.98,metalness:0,side:T.DoubleSide
+ });
+ function roadsideTerrain(side){
+  const stations=Math.ceil((distance+220)/7),cross=[5.72,6.15,6.9,8.2,10.4,13.8,18.5,24.5,32];
+  const vertices=[],uv=[],indices=[];
+  for(let i=0;i<=stations;i++){
+   const s=-40+i*7;
+   for(let j=0;j<cross.length;j++){
+    const t=j/(cross.length-1),u=side*cross[j];
+    const broad=sin(s*.017+side*1.7)*.58+sin(s*.0063+side)*1.05;
+    const ridge=sin(s*.041+t*7.4+side)*(.12+t*.52)+cos(s*.093-t*5.2)*(.045+t*.17);
+    const berm=Math.sin(t*PI)*(.24+zone*.08);
+    const height=-.42+broad*(.2+t*.72)+ridge+berm;
+    const p=position(s,u,height);
+    vertices.push(p.x,p.y,p.z);uv.push(s/19,t*5.5);
+    if(i&&j){
+     const a=i*cross.length+j,b=a-cross.length;
+     indices.push(b-1,b,a,a,b,a+1);
+    }
+   }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,terrainMaterial);mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
+ }
+ roadsideTerrain(-1);roadsideTerrain(1);
+}
 for(let k of [-1,1]){ribbon(k*5.23-.062,k*5.23+.062,0xd1cbb8,.025,.025);ribbon(k*.101-.05,k*.101+.05,city?0xbda56d:0xd2aa59,.023,.023)}
 const batches=new Map(),helper=new T.Object3D();
 function put(g,c,p,w,h,d,rx=0,ry=0,rz=0){
@@ -326,7 +360,7 @@ function oak(s,u,h){
    let q=t.clone().add(vec(cos(ang)*r*.65,h*(.13+rng()*.16),sin(ang)*r*.66));
    bar(t,q,.059,bark);
    let size=h*(.46+.31*rng());
-   for(let n=0;n<2;n++)put(plane,leafMat[(i+j)%3],q.clone().add(vec(0,size*.29,0)),size,size*.93,1,rng()*.81-.5,ang+n*1.57,1.45*(rng()-.5))
+   for(let n=0;n<3;n++)put(plane,leafMat[(i+j+n)%3],q.clone().add(vec((n-1)*size*.13,size*(.24+n*.075),(n-1)*size*.08)),size*(.72+n*.13),size*(.74+n*.08),1,rng()*.81-.5,ang+n*1.31,1.45*(rng()-.5))
   }
  }
 }
@@ -362,6 +396,29 @@ function wires(){
  }
 }
 if(!city)wires();
+// Layered understory: low shrubs, saplings and ground cover add depth between
+// the larger trees without touching the collision or hazard systems.
+if(zone===1||zone===3){
+ const shrubMat=[0x334b32,0x4e6038,0x697342,0x8a8050].map(c=>new T.MeshLambertMaterial({color:c,roughness:1}));
+ const shrubStep=zone===3?2.35:3.25;
+ for(let s=-24;s<distance+120;s+=shrubStep){
+  for(const side of [-1,1]){
+   const count=zone===3?4:3;
+   for(let n=0;n<count;n++){
+    const u=side*(7.2+rng()*(zone===3?9.5:7.2));
+    const z=.15+rng()*.18,h=(zone===3?1.05:0.72)+rng()*(zone===3?1.15:.72);
+    const p=position(s+rng()*2.1,u,z);
+    put(leaf,shrubMat[floor(rng()*shrubMat.length)],p,h*.56,h,h*.56,rng()*.18,rng()*PI*2,rng()*.18);
+    if(rng()<.62)put(leaf,shrubMat[floor(rng()*shrubMat.length)],p.clone().add(vec((rng()-.5)*.8,h*.25,(rng()-.5)*.8)),h*.34,h*.7,h*.34,rng()*.2,rng()*PI*2,rng()*.2);
+   }
+   for(let n=0;n<5;n++){
+    const u=side*(6.05+rng()*2.3),p=position(s+rng()*shrubStep,u,.11);
+    const h=.28+rng()*.42;
+    put(leaf,shrubMat[n%shrubMat.length],p,h*.34,h,h*.34,.1,rng()*PI*2,.1);
+   }
+  }
+ }
+}
 const chevrons=[-1,1].map(k=>new T.MeshBasicMaterial({map:tex(128,128,c=>{
  c.fillStyle='#ffb41a';c.fillRect(0,0,128,128);c.translate(64,64);c.scale(k,1);c.beginPath();c.moveTo(-48,-57);c.lineTo(-7,-57);c.lineTo(50,0);c.lineTo(-7,57);c.lineTo(-48,57);c.lineTo(8,0);c.fillStyle='#16151e';c.fill()
 })}));
