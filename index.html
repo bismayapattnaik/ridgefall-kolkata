@@ -60,7 +60,42 @@ button:hover,button:focus-visible{border-color:white;filter:brightness(1.16)}
 @media(max-width:440px){#pad button{padding:8px 5px;font-size:10px;min-width:36px}#menu button{font-size:11px;padding:9px}#hint{font-size:10px}}
 @media(pointer:coarse) and (orientation:portrait){#menu .row{flex-wrap:wrap}#hint{bottom:3vh}.net .hint{display:none}}
 .net .hint{font-size:12px;word-spacing:.12em;color:#fff}#copy{line-height:1.46}#dialog #heading.code{font-style:normal}
-.net #go{top:29%;font-size:12vh}.net .call{top:28%}.net .warning{top:16%}@media(max-height:520px){.net .warning{top:18%}.net .call{top:30%}}#betel,#droplets{pointer-events:none;position:fixed;z-index:15}#betel{top:20%;left:50%;transform:translateX(-50%);font:800 clamp(13px,2.2vh,22px) system-ui;letter-spacing:.08em;white-space:pre;color:white;border:1px solid #ffbb80;padding:.65em 1.2em;border-radius:2em;background:#93250bed;box-shadow:0 4px 18px #25050151}#betel.safe{background:#00574be6;color:#bcffde;border-color:#4effbe}#droplets{inset:0}#droplets i{position:absolute;aspect-ratio:1.4;background:radial-gradient(ellipse at 35% 34%,#fa77479c 4%,#b52d0bc9 26%,#721915ca 76%);border-radius:72% 28% 65% 35%/60% 27% 73% 40%;box-shadow:2vmin 1.5vmin 2px -0.66vmin #aa291dc2;filter:blur(1px)}#betel[hidden],#duckB[hidden]{display:none!important}#route{appearance:auto;background:#16232bde;color:#fff;border:1px solid #ffffff5c;border-radius:9px;font-weight:bold;padding:10px 15px;margin:0 0 12px;font-size:14px}button{border-radius:10px}#menu{width:min(655px,56vw)}#menu h1{font-size:min(7.45vw,12vh)}#title{background:linear-gradient(90deg,#0d161ef5,#0c1824a1 36%,transparent 78%)}#guide{font-size:13px;line-height:1.8}#menu button{padding:12px 16px}#menu .row{margin:15px 0}#pad button[data-bit="64"]{color:#ffe687;border-color:#ffe687} @media(max-height:550px){#menu h1{font-size:10vh;margin:5px 0}#menu button,#route{font-size:11px;padding:8px}#menu p{font-size:12px;margin:6px 0}#guide,#hint{display:none}#menu .row{margin:7px 0}#route{margin:4px 0}#pad button{min-width:36px!important;padding:6px!important}}@media(max-aspect-ratio:1/1){#menu{width:94vw}#menu h1{font-size:13vw}#menu button{padding:10px 12px}#title{background:linear-gradient(0deg,#07131ef0,#0b192371)}} body:not(.interactive) #buttons,body:not(.interactive) #menu button{opacity:.46;pointer-events:none} </style></head><body>
+.net #go{top:29%;font-size:12vh}.net .call{top:28%}.net .warning{top:16%}@media(max-height:520px){.net .warning{top:18%}.net .call{top:30%}}#betel,#droplets{pointer-events:none;position:fixed;z-index:15}#betel{top:20%;left:50%;transform:translateX(-50%);font:800 clamp(13px,2.2vh,22px) system-ui;letter-spacing:.08em;white-space:pre;color:white;border:1px solid #ffbb80;padding:.65em 1.2em;border-radius:2em;background:#93250bed;box-shadow:0 4px 18px #25050151}#betel.safe{background:#00574be6;color:#bcffde;border-color:#4effbe}#droplets{inset:0}#droplets i{position:absolute;aspect-ratio:1.4;background:radial-gradient(ellipse at 35% 34%,#fa77479c 4%,#b52d0bc9 26%,#721915ca 76%);border-radius:72% 28% 65% 35%/60% 27% 73% 40%;box-shadow:2vmin 1.5vmin 2px -0.66vmin #aa291dc2;filter:blur(1px)}#betel[hidden],#duckB[hidden]{display:none!important}#route{appearance:auto;background:#16232bde;color:#fff;border:1px solid #ffffff5c;border-radius:9px;font-weight:bold;padding:10px 15px;margin:0 0 12px;font-size:14px}button{border-radius:10px}#menu{width:min(655px,56vw)}#menu h1{font-size:min(7.45vw,12vh)}#title{background:linear-gradient(90deg,#0d161ef5,#0c1824a1 36%,transparent 78%)}#guide{font-size:13px;line-height:1.8}#menu button{padding:12px 16px}#menu .row{margin:15px 0}#pad button[data-bit="64"]{color:#ffe687;border-color:#ffe687} @media(max-height:550px){#menu h1{font-size:10vh;margin:5px 0}#menu button,#route{font-size:11px;padding:8px}#menu p{font-size:12px;margin:6px 0}#guide,#hint{display:none}#menu .row{margin:7px 0}#route{margin:4px 0}#pad button{min-width:36px!important;padding:6px!important}}@media(max-aspect-ratio:1/1){#menu{width:94vw}#menu h1{font-size:13vw}#menu button{padding:10px 12px}#title{background:linear-gradient(0deg,#07131ef0,#0b192371)}} body:not(.interactive) #buttons,body:not(.interactive) #menu button{opacity:.46;pointer-events:none}
+/* Compact race overlay for the market course */
+.market #tools{left:2.8%;top:3.4%;padding:0;transform:none;background:none;border:0;color:#fff;font:1000 24px/1.12 "Segoe UI",Arial;letter-spacing:-.035em;text-shadow:0 2px 8px #0009}
+.market #tools:hover{color:#d7ff62}
+.market .progress,.market .name,.market .guard,.market .hint{display:none}
+.market .panel{background:linear-gradient(#07122825,transparent 26%,transparent 74%,#07162852)}
+.market .route{width:122px;height:162px;top:2%;right:2%;filter:drop-shadow(0 2px 4px #000c)}
+.market .speed{left:3%;bottom:4%;font:1000 clamp(32px,7vh,60px)/1 "Segoe UI",Arial;letter-spacing:-.05em}
+.market .speed small{font:700 .33em "Segoe UI",Arial;letter-spacing:0}
+.market .speed b{font-weight:1000}
+.market .call{top:auto;bottom:13%;font:800 14px "Segoe UI",Arial;text-shadow:0 1px 5px #000;letter-spacing:.035em}
+.market .warning{top:auto;bottom:20%;font-size:12px;letter-spacing:.055em;padding:6px 12px;border:0;border-radius:16px;background:#141922b5}
+.market #betel{font:800 clamp(12px,2.3vh,18px) "Segoe UI",Arial;letter-spacing:.075em;padding:.53em 1.05em}
+#market-actions,#weather-strip{display:none}
+.market.racing #market-actions,.market.racing #weather-strip{position:fixed;display:flex;align-items:center;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:4}
+#weather-strip{background:#122532c9;top:3.3%;font:900 italic 12px "Segoe UI",Arial;gap:12px;border:1px solid #ffffff2d;border-radius:22px;box-shadow:0 5px 14px #07152235;padding:7px 15px;backdrop-filter:blur(12px)}
+#weather-strip span{border-left:1px solid #ffffff52;padding-left:12px;color:#e4ff92;font:800 11px "Segoe UI",Arial}
+#market-actions{gap:7px;bottom:3.6%;font:800 13px "Segoe UI",Arial;text-shadow:0 1px 4px #0008}
+#market-actions output{color:#e3ff86;margin-right:10px;min-width:48px;text-align:right}
+#market-actions button{min-width:78px;min-height:34px;border-radius:7px;border:1px solid #ffffff72;background:#16212dbd;color:white;box-shadow:0 4px 12px #15203130;backdrop-filter:blur(12px);letter-spacing:.02em;font:bold 11px "Segoe UI",Arial;padding:7px 10px;text-transform:none}
+#market-actions #leave{min-width:53px}
+#market-actions button:hover,#market-actions button.active,#market-actions button.ready{color:#e7ff99;border-color:#d9ff68}
+#market-actions button.cool{color:#ddd}
+.market.racing #score{display:block;position:fixed;bottom:3.6%;right:3%;font:900 23px "Segoe UI",Arial;text-shadow:0 2px 7px #0008}
+#score{display:none}
+@media(max-width:690px),(max-height:480px){
+.market #tools{font-size:18px}.market .route{height:95px;width:82px}.market .warning{font-size:10px}
+#weather-strip{padding:4px 9px;font-size:11px;gap:5px}#weather-strip span{padding-left:6px;font-size:10px}
+#market-actions{gap:4px}#market-actions button{min-width:58px;padding:6px 7px;font-size:10px}#market-actions #leave{min-width:40px}
+.market .speed{font-size:28px;bottom:16%}.market.racing #score{font-size:18px;bottom:16%}
+}
+@media(pointer:coarse){
+.market #market-actions [data-bit]{display:none}.market.racing #market-actions{left:auto;right:4%;bottom:22%;transform:none}
+.market .speed{bottom:22%}.market.racing #score{display:none}.market .call{bottom:24%}.market .warning{bottom:33%}
+}
+</style></head><body>
 <canvas id="scene"></canvas>
 <section id="title"><div id="menu">
 <div class="micro">Sonagachi &nbsp; / &nbsp; Downhill 1v1</div>
@@ -71,7 +106,15 @@ button:hover,button:focus-visible{border-color:white;filter:brightness(1.16)}
 <div id="guide">A / D or arrows to steer &nbsp; · &nbsp; W tuck &nbsp; · &nbsp; S slide &nbsp; · &nbsp; F kick · G guard · B duck · V camera</div>
 <button id="local" hidden>Offline split-screen</button>
 </div><div id="hint">2 riders · Desktop or landscape phone · WebGL</div></section>
-<section id="hud" hidden></section><div id="go"></div><button id="tools" hidden>Pause</button>
+<div id="weather-strip">Sonagachi <span id="outlook"></span></div>
+<div id="market-actions">
+<output id="margin"></output>
+<button data-bit="32" id="strike">F　 Kick</button>
+<button data-bit="16" id="protect">G　 Guard</button>
+<button data-bit="64" id="crouch">B　 Duck</button>
+<button id="leave">Exit</button>
+</div><output id="score" aria-label="Clean dodges"></output>
+<section id="hud" hidden></section><div id="go"></div><button id="tools" aria-label="Pause" hidden>Pause</button>
 <div id="pad" hidden><div><button data-bit="1">◀</button> <button data-bit="2">▶</button></div><div><button data-bit="8">Slide</button> <button data-bit="4">Tuck</button> <button data-bit="16">Guard</button> <button data-bit="32">Kick</button><button data-bit="64">Duck</button></div></div>
 <section id="dialog" hidden><div><div id="label"></div><h2 id="heading"></h2><input id="roomcode" aria-label="Room code" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="ABC123" hidden><p id="copy" aria-live="polite"></p><div class="row" id="buttons"></div></div></section>
-<script src="three.min.js"></script><script src="peerjs.min.js"></script><script type="module" src="game.js"></script></body></html>
+<script src="three.min.js"></script><script src="peerjs.min.js"></script><script type="module" src="game.js?v=street6"></script></body></html>
