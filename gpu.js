@@ -436,6 +436,7 @@ fn noise(p:vec2f)->f32{
    let sz=mix(vec2f(65.,4.),vec2f(24.),snow);
    c+=vec3f(.83,.92,1.)*max(F.weather.x,snow)*max(0.,1.-length(d*sz))*.77;
  }
- c=c*(1.+.06*c)/(.99+.28*c);
+ // ACES fitted filmic tonemapping preserves highlight detail in bright snow and sun glints.
+ c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),vec3f(0.),vec3f(1.));
  return vec4f(pow(max(c,vec3f(0.)),vec3f(.4545)),1.);
 }`;
