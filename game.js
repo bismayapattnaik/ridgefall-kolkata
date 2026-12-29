@@ -122,7 +122,15 @@ const solar=city?vec(.17,.42,-.89).normalize():vec(.19,.33,-.94).normalize();
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(graphicsProfile.shadowMapSize,graphicsProfile.shadowMapSize);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:22,bottom:-22,near:2,far:136});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00036;sun.shadow.normalBias=.023; if(city){Object.assign(sun.shadow.camera,{left:-16,right:16,top:14,bottom:-14});sun.shadow.camera.updateProjectionMatrix()}
-const skytex=new T.TextureLoader().load(typeof scans!=='undefined'?scans['kiara.jpg']:'assets/kiara.jpg');skytex.colorSpace=T.SRGBColorSpace;skytex.anisotropy=graphicsProfile.anisotropy;
+const skytex=new T.TextureLoader().load(typeof scans!=='undefined'?scans['kiara.jpg']:'assets/kiara.jpg',texture=>{
+ if(!gpu){
+  const environment=texture.clone();environment.mapping=T.EquirectangularReflectionMapping;environment.needsUpdate=true;
+  const pmrem=new T.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
+  scene.environment=pmrem.fromEquirectangular(environment).texture;scene.environmentIntensity=1.05;
+  environment.dispose();pmrem.dispose();
+ }
+});
+skytex.colorSpace=T.SRGBColorSpace;skytex.anisotropy=graphicsProfile.anisotropy;
 let sky=new T.Mesh(new T.SphereGeometry(2400,80,44),new T.MeshBasicMaterial({map:skytex,side:T.BackSide,fog:false,depthWrite:false}));sky.rotation.y=.26;sky.renderOrder=-10;scene.add(sky);
 if(city){
  // Fade the panorama's distant mountains into haze at lane level.
