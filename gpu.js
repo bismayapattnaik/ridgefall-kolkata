@@ -74,7 +74,12 @@ export async function startGPU(canvas,quality={}){
   for(let level=0;level<envLevels;level++){
    const w=Math.max(1,512>>level),h=Math.max(1,256>>level);
    envMip.width=w;envMip.height=h;envMipPen.clearRect(0,0,w,h);
+   // Low Sun-style roughness prefilter: progressively blur the environment
+   // at each mip instead of using plain box-downsampled panorama levels.
+   // The GGX reflection lookup below selects these levels by material roughness.
+   envMipPen.filter=level===0?'none':`blur(${Math.max(.35,level*.72)}px)`;
    envMipPen.drawImage(envCanvas,0,0,w,h);
+   envMipPen.filter='none';
    queue.copyExternalImageToTexture({source:envMip},{texture:envTexture,mipLevel:level},[w,h]);
   }
   envSource=source;
