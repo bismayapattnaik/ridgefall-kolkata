@@ -149,7 +149,10 @@ export async function startGPU(canvas,quality={}){
     if(n+count>items.length/28)throw Error('Scene instance capacity exceeded');
     const kind=o===refs.sky?1:o===refs.ocean?2:g.attributes.paint?3:m===refs.road?4:m.normalMap?5:m.alphaTest>0?6:0;
     const first=n,mat=o.matrixWorld.elements;
-    const detail=m.map?.repeat,em=m.emissive,gloss=m.isMeshPhongMaterial?.22:.018;
+    const detail=m.map?.repeat,em=m.emissive;
+    // Convert legacy Phong shininess into a perceptual roughness estimate for GGX.
+    const roughness=m.isMeshPhongMaterial?Math.sqrt(2/((m.shininess||30)+2)):.88;
+    const gloss=Math.max(0,Math.min(1,(.82-Math.max(.12,Math.min(.92,roughness)))/.78));
     const props=[m.color?.r??1,m.color?.g??1,m.color?.b??1,m.opacity,kind,m.alphaTest||0,detail?.x||1,detail?.y||1,em?.r||0,em?.g||0,em?.b||0,gloss];
     for(let j=0;j<count;j++){
       const offset=n*28;
