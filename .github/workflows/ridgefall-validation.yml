@@ -73,8 +73,18 @@ jobs:
               }
               const solo = page.locator('#solo');
               if (!(await solo.isEnabled())) failures.push('map ' + map + ': Solo vs Bot is disabled');
-              await solo.click({ noWaitAfter: true });
-              await page.waitForFunction(() => document.querySelector('#title').hidden, null, { timeout: 10000 });
+              // WebGPU can stall Chromium's input acknowledgement while the
+              // first heavy frame is submitted. The click may already have
+              // reached the page even when Playwright's acknowledgement times
+              // out, so confirm the actual menu-to-game state before failing.
+              try {
+                await solo.click({ noWaitAfter: true, timeout: 30000 });
+              } catch (error) {
+                const started = await page.evaluate(() => document.querySelector('#title').hidden).catch(() => false);
+                if (!started) throw error;
+                console.warn('WebGPU click acknowledgement timed out after gameplay started on map ' + map + '; verified in-game state.');
+              }
+              await page.waitForFunction(() => document.querySelector('#title').hidden, null, { timeout: 30000 });
               if (!(await page.locator('#hud').isVisible())) failures.push('map ' + map + ': HUD did not appear after starting Solo vs Bot');
               await page.screenshot({ path: 'artifacts/course-' + map + '.png' });
               await page.close();
