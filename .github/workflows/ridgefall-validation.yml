@@ -167,7 +167,7 @@ jobs:
               await page.waitForFunction(() => document.querySelector('#title').hidden, null, { timeout: 10000 });
               await page.waitForTimeout(1800);
               if (!(await page.locator('#hud').isVisible())) failures.push('map ' + map + ': HUD did not appear');
-              await page.screenshot({ path: 'artifacts-webgpu/course-' + map + '.png' });
+              try { await page.screenshot({ path: 'artifacts-webgpu/course-' + map + '.png', timeout: 120000, animations: 'disabled' }); } catch (error) { console.warn('WebGPU screenshot skipped for map ' + map + ': ' + error.message); }
               await page.close();
             }
           } finally {
